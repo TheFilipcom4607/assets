@@ -6,7 +6,14 @@
 <title>#HEX? — guess the colour</title>
 <meta name="description" content="A tiny colour guessing game. Guess hex codes and rgb values by eye.">
 <meta name="theme-color" content="#0e0e10">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230e0e10'/><rect x='6' y='6' width='9' height='9' rx='2' fill='%23ff5c5c'/><rect x='17' y='6' width='9' height='9' rx='2' fill='%2357e389'/><rect x='6' y='17' width='9' height='9' rx='2' fill='%235c8dff'/><rect x='17' y='17' width='9' height='9' rx='2' fill='%23f2f2f2'/></svg>">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="#HEX?">
 <style>
   :root {
     --bg: #0e0e10;
@@ -27,7 +34,9 @@
     font-size: 15px;
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
   }
+  @media (display-mode: standalone) { body { user-select: none; -webkit-user-select: none; } }
   main {
     min-height: 100%;
     display: flex;
@@ -254,6 +263,7 @@
       <button id="btn-random" class="big ghost">random</button>
     </div>
     <p class="meta" id="home-meta"></p>
+    <button id="btn-install" class="link" hidden>＋ install app</button>
 
     <p class="tip">
       hex is just rgb in base 16: <b>#<span class="r">RR</span><span class="g">GG</span><span class="b">BB</span></b>,
@@ -705,6 +715,23 @@
   function goHome() { renderHome(); show('home'); }
 
   renderHome();
+
+  // ---------- pwa ----------
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+  let installEvt = null;
+  const installBtn = $('#btn-install');
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault(); installEvt = e; installBtn.hidden = false;
+  });
+  installBtn.addEventListener('click', async () => {
+    if (!installEvt) return;
+    installEvt.prompt();
+    await installEvt.userChoice.catch(() => {});
+    installEvt = null; installBtn.hidden = true;
+  });
+  window.addEventListener('appinstalled', () => { installBtn.hidden = true; });
 })();
 </script>
 </body>
