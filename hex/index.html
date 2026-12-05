@@ -162,7 +162,11 @@
     font: inherit; color: var(--fg); background: transparent; border: 0; outline: none;
     min-width: 0;
   }
-  #hx { width: 6.4ch; letter-spacing: .08em; text-transform: uppercase; }
+  #hx { width: 7.2ch; padding: 0; letter-spacing: .04em; text-transform: uppercase; }
+  .rgbin input { padding: 0; }
+  .hexin input:focus-visible, .rgbin input:focus-visible { outline: none; }
+  #game.typing .prompt { display: none; }
+  .swatch { transition: height .2s ease-out; }
   #hx::placeholder { color: var(--line); }
   .rgbin label {
     flex: 1;
@@ -545,6 +549,29 @@
     go.focus({ preventScroll: true });
     updateBar();
   }
+
+  // ---- mobile keyboard: shrink the swatch so everything fits above the keyboard ----
+  const vv = window.visualViewport;
+  function fitSwatch() {
+    const sw = $('#sw');
+    const game = $('#game');
+    const typing = !!(vv && sw && !game.hidden && matchMedia('(pointer: coarse)').matches &&
+      document.activeElement && document.activeElement.matches('#gf input'));
+    game.classList.toggle('typing', typing);
+    if (!sw) return;
+    if (!typing) { sw.style.height = ''; sw.style.aspectRatio = ''; return; }
+    sw.style.aspectRatio = 'auto';
+    const contentBottom = $('#stage').getBoundingClientRect().bottom + window.scrollY;
+    const rest = contentBottom - sw.offsetHeight + 12;
+    const h = Math.max(90, Math.min(sw.offsetWidth, Math.floor(vv.height - rest)));
+    sw.style.height = h + 'px';
+    window.scrollTo(0, 0);
+  }
+  let fitT;
+  const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fitSwatch, 60); };
+  document.addEventListener('focusin', fitSoon);
+  document.addEventListener('focusout', fitSoon);
+  if (vv) { vv.addEventListener('resize', fitSoon); vv.addEventListener('scroll', () => { if ($('#game').classList.contains('typing') && window.scrollY) window.scrollTo(0, 0); }); }
 
   function form_disable() {
     document.querySelectorAll('#gf input').forEach((i) => { i.disabled = true; i.blur(); });
