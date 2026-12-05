@@ -642,16 +642,31 @@
 
   const kbGuess = () => kbH || Math.round(layoutH * 0.45);
   const typingTarget = (el) => !!(el && el.closest && el.closest('#gf .hexin, #gf .rgbin'));
-  let preT;
+  // which input a touch on the box / its label means
+  const inputFor = (el) => {
+    const box = el && el.closest && el.closest('#gf .hexin, #gf .rgbin label');
+    return box ? box.querySelector('input') : null;
+  };
 
-  // finger down on an input: lay out for the keyboard before iOS focuses + scrolls
-  document.addEventListener('pointerdown', (e) => {
-    if (!coarse() || S.locked || typingKb || !typingTarget(e.target)) return;
-    layoutTyping(kbGuess());
-    clearTimeout(preT);
-    // tap turned into a scroll / never focused: undo
-    preT = setTimeout(() => { if (!typingTarget(document.activeElement)) layoutTyping(0); }, 800);
-  }, true);
+  // Tap on an input box: on finger-up, lay out for the keyboard and focus the box ourselves.
+  // Doing it on finger-up (not down) means the box can't move out from under the finger
+  // before the tap lands; focusing it ourselves means it doesn't matter that it moved.
+  let touch = null;
+  document.addEventListener('touchstart', (e) => {
+    const t = e.touches[0];
+    touch = e.touches.length === 1 && inputFor(e.target) ? { x: t.clientX, y: t.clientY, el: inputFor(e.target) } : null;
+  }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    const tc = touch; touch = null;
+    if (!tc || S.locked || tc.el.disabled || !tc.el.isConnected) return;
+    const t = e.changedTouches[0];
+    if (Math.hypot(t.clientX - tc.x, t.clientY - tc.y) > 10) return; // it was a scroll
+    if (document.activeElement === tc.el) return; // already typing here: let iOS place the caret
+    e.preventDefault(); // stop the browser's own focus+scroll
+    if (!typingKb) layoutTyping(kbGuess());
+    tc.el.focus({ preventScroll: true });
+    if (tc.el.value) { try { tc.el.select(); } catch {} }
+  }, { passive: false });
 
   document.addEventListener('focusin', (e) => {
     if (coarse() && !typingKb && typingTarget(e.target)) layoutTyping(kbGuess());
