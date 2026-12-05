@@ -166,7 +166,6 @@
   .rgbin input { padding: 0; }
   .hexin input:focus-visible, .rgbin input:focus-visible { outline: none; }
   #game.typing .prompt { display: none; }
-  .swatch { transition: height .2s ease-out; }
   #hx::placeholder { color: var(--line); }
   .rgbin label {
     flex: 1;
@@ -551,27 +550,63 @@
   }
 
   // ---- mobile keyboard: shrink the swatch so everything fits above the keyboard ----
+  // The layout is applied in ONE step on touch, *before* the input gets focus, using the
+  // keyboard height measured last time (or a guess). Because the input is then already above
+  // where the keyboard will be, iOS has no reason to scroll the page, so nothing jumps.
   const vv = window.visualViewport;
-  function fitSwatch() {
-    const sw = $('#sw');
+  const coarse = () => matchMedia('(pointer: coarse)').matches;
+  const KB = 'hexgame.kb';
+  let kbH = 0;
+  try { kbH = +localStorage.getItem(KB) || 0; } catch {}
+  let layoutH = document.documentElement.clientHeight;
+  let typingKb = 0; // keyboard height the current layout was computed for (0 = not typing)
+
+  function layoutTyping(kb) {
     const game = $('#game');
-    const typing = !!(vv && sw && !game.hidden && matchMedia('(pointer: coarse)').matches &&
-      document.activeElement && document.activeElement.matches('#gf input'));
-    game.classList.toggle('typing', typing);
+    const sw = $('#sw');
+    const on = kb > 0 && !!sw;
+    game.classList.toggle('typing', on);
+    typingKb = on ? kb : 0;
     if (!sw) return;
-    if (!typing) { sw.style.height = ''; sw.style.aspectRatio = ''; return; }
+    if (!on) { sw.style.height = ''; sw.style.aspectRatio = ''; return; }
     sw.style.aspectRatio = 'auto';
-    const contentBottom = $('#stage').getBoundingClientRect().bottom + window.scrollY;
-    const rest = contentBottom - sw.offsetHeight + 12;
-    const h = Math.max(90, Math.min(sw.offsetWidth, Math.floor(vv.height - rest)));
+    sw.style.height = '0px';
+    const rest = $('#stage').getBoundingClientRect().bottom + window.scrollY + 12;
+    const h = Math.max(90, Math.min(sw.offsetWidth, Math.floor(layoutH - kb - rest)));
     sw.style.height = h + 'px';
-    window.scrollTo(0, 0);
+    if (window.scrollY) window.scrollTo(0, 0);
   }
-  let fitT;
-  const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fitSwatch, 60); };
-  document.addEventListener('focusin', fitSoon);
-  document.addEventListener('focusout', fitSoon);
-  if (vv) { vv.addEventListener('resize', fitSoon); vv.addEventListener('scroll', () => { if ($('#game').classList.contains('typing') && window.scrollY) window.scrollTo(0, 0); }); }
+
+  const kbGuess = () => kbH || Math.round(layoutH * 0.45);
+  const typingTarget = (el) => !!(el && el.closest && el.closest('#gf .hexin, #gf .rgbin'));
+  let preT;
+
+  // finger down on an input: lay out for the keyboard before iOS focuses + scrolls
+  document.addEventListener('pointerdown', (e) => {
+    if (!coarse() || S.locked || typingKb || !typingTarget(e.target)) return;
+    layoutTyping(kbGuess());
+    clearTimeout(preT);
+    // tap turned into a scroll / never focused: undo
+    preT = setTimeout(() => { if (!typingTarget(document.activeElement)) layoutTyping(0); }, 800);
+  }, true);
+
+  document.addEventListener('focusin', (e) => {
+    if (coarse() && !typingKb && typingTarget(e.target)) layoutTyping(kbGuess());
+  });
+  document.addEventListener('focusout', () => {
+    // moving between the R/G/B boxes fires focusout+focusin; only reset if focus really left
+    setTimeout(() => { if (typingKb && !typingTarget(document.activeElement)) layoutTyping(0); }, 80);
+  });
+
+  if (vv) {
+    vv.addEventListener('resize', () => {
+      if (!typingKb) { layoutH = document.documentElement.clientHeight; return; }
+      const real = Math.round(layoutH - vv.height);
+      if (real < 120) return; // keyboard not (fully) up yet
+      if (real !== kbH) { kbH = real; try { localStorage.setItem(KB, String(real)); } catch {} }
+      if (Math.abs(real - typingKb) > 4) layoutTyping(real); // correct the first-time guess once
+    });
+  }
 
   function form_disable() {
     document.querySelectorAll('#gf input').forEach((i) => { i.disabled = true; i.blur(); });
