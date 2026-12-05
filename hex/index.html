@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>#HEX? — guess the colour</title>
 <meta name="description" content="A tiny colour guessing game. Guess hex codes and rgb values by eye.">
-<meta name="theme-color" content="#0e0e10">
+<meta name="theme-color" content="#0e0e10" id="theme-color">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -14,6 +14,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="#HEX?">
+<script>
+  // apply the saved backdrop before first paint (no flash)
+  try { var b = (JSON.parse(localStorage.getItem('hexgame.v1')) || {}).bg; if (b === 'grey' || b === 'light') document.documentElement.dataset.bg = b; } catch (e) {}
+</script>
 <style>
   :root {
     --bg: #0e0e10;
@@ -21,8 +25,20 @@
     --dim: #7a7a80;
     --line: #26262b;
     --panel: #16161a;
+    --edge: rgba(255,255,255,.06);
+    --cr: #ff6b6b; --cg: #5ee08f; --cb: #6b9bff;
     --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
     --size: min(82vw, 360px);
+  }
+  :root[data-bg="grey"] {
+    --bg: #6b6b6b; --fg: #ffffff; --dim: #d9d9d9; --line: #858585; --panel: #606060;
+    --edge: rgba(255,255,255,.14);
+    --cr: #ffc4c4; --cg: #b9f6d1; --cb: #c8daff;
+  }
+  :root[data-bg="light"] {
+    --bg: #f4f4f1; --fg: #151517; --dim: #74747a; --line: #dadad5; --panel: #e8e8e4;
+    --edge: rgba(0,0,0,.09);
+    --cr: #d43c3c; --cg: #1b9550; --cb: #2f63d8;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -35,6 +51,7 @@
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior: none;
+    transition: background-color .3s, color .3s;
   }
   @media (display-mode: standalone) { body { user-select: none; -webkit-user-select: none; } }
   main {
@@ -75,7 +92,7 @@
     font-weight: 700;
   }
   #hash { cursor: pointer; transition: color .35s; user-select: none; }
-  .sub { margin: -6px 0 10px; color: var(--dim); line-height: 1.5; }
+  .sub { margin: -6px 0 6px; color: var(--dim); line-height: 1.5; }
   .opt { display: flex; flex-direction: column; gap: 8px; }
   .lbl { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
   .seg {
@@ -88,13 +105,16 @@
     gap: 4px;
   }
   .seg button {
-    padding: 10px 8px;
+    padding: 10px 6px;
     border-radius: 8px;
     color: var(--dim);
     transition: background .15s, color .15s;
+    white-space: nowrap;
   }
+  .seg.small button { padding: 7px 6px; font-size: 13px; }
   .seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
   @media (hover: hover) { .seg button:not([aria-pressed="true"]):hover { color: var(--fg); } }
+  .mdesc { margin: 0; color: var(--dim); font-size: 12px; line-height: 1.5; min-height: 3em; }
 
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .big {
@@ -108,7 +128,7 @@
   .big:active { transform: scale(.98); }
   .big:disabled { opacity: .3; cursor: default; }
   .big.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
-  .meta { margin: 0; color: var(--dim); font-size: 13px; min-height: 1.4em; }
+  .meta { margin: 0; color: var(--dim); font-size: 13px; min-height: 1.4em; line-height: 1.6; }
   .tip {
     margin: 8px 0 0;
     color: var(--dim);
@@ -118,15 +138,22 @@
     padding-top: 14px;
   }
   .tip b { color: var(--fg); font-weight: 400; }
-  .r { color: #ff6b6b; } .g { color: #5ee08f; } .b { color: #6b9bff; }
+  .r { color: var(--cr); } .g { color: var(--cg); } .b { color: var(--cb); }
+  .ch-h {
+    background: linear-gradient(90deg, #ff5c5c, #ffd34d, #4fe08a, #4fb4ff, #c77dff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .ch-s, .ch-l { color: var(--fg); }
 
   /* ---------- game ---------- */
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 32px; }
-  .bar button { color: var(--dim); font-size: 18px; width: 32px; text-align: left; }
+  .bar button { color: var(--dim); font-size: 18px; width: 32px; text-align: left; white-space: nowrap; }
+  .bar button.arm { width: auto; font-size: 14px; color: var(--cr); }
   @media (hover: hover) { .bar button:hover { color: var(--fg); } }
-  .dots { display: flex; gap: 7px; }
+  .dots { display: flex; gap: 7px; align-items: center; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); transition: background .3s; }
   .dot.now { background: var(--dim); }
+  .run { color: var(--dim); font-size: 12px; letter-spacing: .06em; }
   #live { min-width: 32px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
 
   .prompt { color: var(--dim); text-align: center; margin: 4px 0 -4px; }
@@ -136,8 +163,9 @@
     aspect-ratio: 1 / 1;
     border-radius: 18px;
     overflow: hidden;
-    box-shadow: 0 0 0 1px rgba(255,255,255,.06) inset;
+    box-shadow: 0 0 0 1px var(--edge) inset;
   }
+  .swatch.mixsw { aspect-ratio: 5 / 4; }
   .half {
     position: absolute; top: 0; right: 0; bottom: 0;
     width: 0;
@@ -168,7 +196,7 @@
   .rgbin input { padding: 0; }
   .hexin input:focus-visible, .rgbin input:focus-visible { outline: none; }
   #game.typing .prompt { display: none; }
-  #gf.locked .hexin, #gf.locked .rgbin { display: none; }
+  #gf.locked .hexin, #gf.locked .rgbin, #gf.locked .hint { display: none; }
   #hx::placeholder { color: var(--line); }
   .rgbin label {
     flex: 1;
@@ -180,6 +208,20 @@
   .rgbin input::placeholder { color: var(--line); }
   input:disabled { opacity: .6; }
 
+  .btns { display: flex; gap: 10px; }
+  .btns > * { flex: 1; }
+
+  /* retry hints */
+  .hint { display: flex; flex-direction: column; align-items: center; gap: 8px; animation: in .25s ease-out; }
+  .hcs { display: flex; gap: 8px; justify-content: center; }
+  .hc {
+    border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px;
+    min-width: 66px; text-align: center; font-size: 15px; letter-spacing: .04em;
+  }
+  .hc.ok { border-color: var(--cg); }
+  .hmeta { color: var(--dim); font-size: 12px; text-align: center; line-height: 1.5; }
+  .hmeta b { color: var(--fg); font-weight: 400; }
+
   .reveal {
     background: var(--panel);
     border-radius: 14px;
@@ -189,11 +231,18 @@
   }
   .pts { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
   .pts strong { font-size: 28px; }
-  .pts span { color: var(--dim); font-size: 13px; text-align: right; }
-  .chan { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 4px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .pts span { color: var(--dim); font-size: 13px; text-align: right; line-height: 1.45; }
+  .pts .out { color: var(--cr); }
+  .codes { font-size: 13px; line-height: 1.6; }
+  .codes .you { color: var(--dim); }
+  .chan { display: grid; grid-template-columns: auto 1fr 1fr auto; gap: 4px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
   .chan .h { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
   .chan .ok { color: var(--dim); }
+  .trail { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--dim); }
+  .trail span { display: inline-flex; align-items: center; gap: 6px; }
+  .trail i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; box-shadow: 0 0 0 1px var(--edge) inset; }
 
+  /* code -> colour */
   .code {
     text-align: center;
     font-size: clamp(30px, 10vw, 44px);
@@ -203,13 +252,14 @@
     white-space: nowrap;
   }
   .code.rgb { font-size: clamp(22px, 7.4vw, 32px); }
+  .code.hsl { font-size: clamp(18px, 6.2vw, 27px); }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .grid.g4 { grid-template-columns: repeat(2, 1fr); width: 76%; margin: 0 auto; }
   .opt-sw {
     position: relative;
     aspect-ratio: 1 / 1;
     border-radius: 14px;
-    box-shadow: 0 0 0 1px rgba(255,255,255,.06) inset;
+    box-shadow: 0 0 0 1px var(--edge) inset;
     transition: transform .12s, opacity .3s, box-shadow .2s;
     display: flex; align-items: flex-end; justify-content: center;
     padding-bottom: 8px;
@@ -218,27 +268,96 @@
   @media (hover: hover) { .opt-sw:not(:disabled):hover { transform: scale(1.03); } }
   .opt-sw:disabled { cursor: default; }
   .opt-sw .lab { opacity: 0; transition: opacity .3s; }
-  .grid.done .opt-sw .lab { opacity: .9; }
+  .grid.done .opt-sw .lab, .opt-sw.wrong .lab { opacity: .9; }
   .grid.done .opt-sw { transform: scale(.9); }
-  .grid.done .opt-sw.right, .grid.done .opt-sw.picked { transform: none; }
+  .grid.done .opt-sw.right { transform: none; }
+  .opt-sw.wrong { transform: scale(.86); opacity: .6; animation: shake .3s; }
   .opt-sw.right { box-shadow: 0 0 0 3px var(--fg); }
   .opt-sw .mark { position: absolute; top: 6px; right: 9px; font-size: 16px; font-weight: 700; }
+  @keyframes shake { 0%, 100% { translate: 0; } 25% { translate: -5px; } 75% { translate: 5px; } }
+  .pmsg { text-align: center; color: var(--dim); font-size: 13px; min-height: 1.3em; margin-top: -4px; }
+
+  /* mix */
+  .sliders { display: flex; flex-direction: column; gap: 4px; }
+  .sl { display: grid; grid-template-columns: 14px 1fr 3.2ch; align-items: center; gap: 12px; font-size: 14px; }
+  .sl output { text-align: right; font-variant-numeric: tabular-nums; }
+  .sl input {
+    width: 100%; height: 40px; margin: 0; padding: 0;
+    -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer;
+  }
+  .sl input:focus-visible { outline: none; }
+  .sl input::-webkit-slider-runnable-track { height: 20px; border-radius: 10px; background: var(--track); box-shadow: 0 0 0 1px var(--edge) inset; }
+  .sl input::-moz-range-track { height: 20px; border-radius: 10px; background: var(--track); }
+  .sl input::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 28px; height: 28px; margin-top: -4px; border-radius: 50%;
+    background: var(--cur); border: 3px solid #fff;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 2px 8px rgba(0,0,0,.35);
+  }
+  .sl input::-moz-range-thumb {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--cur); border: 3px solid #fff;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 2px 8px rgba(0,0,0,.35);
+  }
+  .sl input:focus-visible::-webkit-slider-thumb { border-color: var(--fg); }
 
   /* ---------- results ---------- */
   #results h2 { margin: 0; font-size: 14px; color: var(--dim); font-weight: 400; text-transform: uppercase; letter-spacing: .12em; }
   .total { font-size: clamp(64px, 22vw, 96px); font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
   .total small { font-size: .3em; color: var(--dim); letter-spacing: 0; font-weight: 400; }
   #res-quip { margin: -6px 0 0; color: var(--dim); }
-  .rounds { display: flex; flex-direction: column; gap: 8px; }
-  .rd { display: flex; align-items: center; gap: 12px; font-size: 13px; }
-  .pair { display: flex; flex-shrink: 0; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.06); }
+  .stats { display: flex; flex-direction: column; gap: 12px; font-size: 13px; color: var(--dim); }
+  .stats b { color: var(--fg); font-weight: 400; }
+  .stats .new { color: var(--cg); }
+  .hist { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; align-items: end; }
+  .hb { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; }
+  .hb i { width: 100%; background: var(--line); border-radius: 4px 4px 2px 2px; display: block; }
+  .hb.me i { background: var(--fg); }
+  .hb em { font-style: normal; }
+  .rounds { display: flex; flex-direction: column; gap: 4px; }
+  .rd { display: flex; align-items: center; gap: 12px; font-size: 13px; width: 100%; text-align: left; padding: 4px 6px; margin: 0 -6px; width: calc(100% + 12px); border-radius: 10px; }
+  @media (hover: hover) { .rd:hover { background: var(--panel); } }
+  .pair { display: flex; flex-shrink: 0; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--edge); }
   .pair i { width: 22px; height: 34px; display: block; }
   .rd .txt { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .rd .txt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rd .txt span:last-child { color: var(--dim); }
   .rd b { font-variant-numeric: tabular-nums; }
+  .rd .chev { color: var(--dim); }
   .link { color: var(--dim); align-self: center; padding: 6px; }
   @media (hover: hover) { .link:hover { color: var(--fg); } }
   .toast { text-align: center; color: var(--dim); font-size: 12px; min-height: 1.2em; margin-top: -8px; }
+
+  /* round detail sheet */
+  .sheet {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(0,0,0,.55);
+    display: flex; align-items: flex-end; justify-content: center;
+    padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+    animation: fade .2s ease-out;
+  }
+  @media (min-height: 640px) { .sheet { align-items: center; } }
+  @keyframes fade { from { opacity: 0; } }
+  .card {
+    width: var(--size); max-height: 100%; overflow: auto;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 18px;
+    padding: 16px; display: flex; flex-direction: column; gap: 14px;
+    animation: in .25s ease-out;
+  }
+  .bigsplit { position: relative; display: grid; grid-template-columns: 1fr 1fr; height: 170px; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px var(--edge) inset; }
+  .bigsplit span { position: absolute; bottom: 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; opacity: .85; }
+
+  /* confetti */
+  .fx {
+    position: fixed; z-index: 60; pointer-events: none;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.12);
+    animation: fx 1.1s cubic-bezier(.15,.7,.35,1) forwards;
+  }
+  @keyframes fx {
+    0% { transform: translate(-50%, -50%) scale(.5) rotate(0); opacity: 1; }
+    70% { opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(var(--rot)); opacity: 0; }
+  }
 </style>
 </head>
 <body>
@@ -246,35 +365,44 @@
   <!-- HOME -->
   <section id="home" class="screen">
     <h1><span id="hash" title="click me">#</span>HEX?</h1>
-    <p class="sub">guess the colour. or the code.<br>it's hard. that's the joke.</p>
+    <p class="sub">guess the colour. or the code. or mix it.<br>it's hard. that's the joke.</p>
 
     <div class="opt">
       <span class="lbl">mode</span>
       <div class="seg" data-key="mode">
-        <button data-v="guess">colour → code</button>
-        <button data-v="pick">code → colour</button>
+        <button data-v="guess">name it</button>
+        <button data-v="pick">spot it</button>
+        <button data-v="mix">mix it</button>
       </div>
+      <p class="mdesc" id="mdesc"></p>
     </div>
     <div class="opt">
       <span class="lbl">format</span>
       <div class="seg" data-key="fmt">
         <button data-v="hex">hex</button>
+        <button data-v="hex3">#abc</button>
         <button data-v="rgb">rgb</button>
+        <button data-v="hsl">hsl</button>
+      </div>
+    </div>
+    <div class="opt">
+      <span class="lbl">backdrop</span>
+      <div class="seg small" data-key="bg">
+        <button data-v="dark">dark</button>
+        <button data-v="grey">grey</button>
+        <button data-v="light">light</button>
       </div>
     </div>
 
-    <div class="row" style="margin-top:6px">
-      <button id="btn-daily" class="big">daily</button>
+    <button id="btn-daily" class="big" style="margin-top:6px">daily</button>
+    <div class="row" style="margin-top:-8px">
       <button id="btn-random" class="big ghost">random</button>
+      <button id="btn-endless" class="big ghost">endless</button>
     </div>
     <p class="meta" id="home-meta"></p>
     <button id="btn-install" class="link" hidden>＋ install app</button>
 
-    <p class="tip">
-      hex is just rgb in base 16: <b>#<span class="r">RR</span><span class="g">GG</span><span class="b">BB</span></b>,
-      each pair 00–FF (0–255).<br>
-      <b>#FF0000</b> is red. <b>#808080</b> is grey. good luck with the rest.
-    </p>
+    <p class="tip" id="tip"></p>
   </section>
 
   <!-- GAME -->
@@ -290,8 +418,9 @@
   <!-- RESULTS -->
   <section id="results" class="screen" hidden>
     <h2 id="res-title"></h2>
-    <div class="total"><span id="res-score">0</span><small> / 500</small></div>
+    <div class="total"><span id="res-score">0</span><small id="res-of"> / 500</small></div>
     <p id="res-quip"></p>
+    <div class="stats" id="res-stats"></div>
     <div class="rounds" id="res-rounds"></div>
     <div class="row">
       <button id="btn-share" class="big">share</button>
@@ -302,6 +431,8 @@
   </section>
 </main>
 
+<div class="sheet" id="sheet" hidden><div class="card" id="card" role="dialog" aria-modal="true" aria-label="round details"></div></div>
+
 <script>
 (() => {
   'use strict';
@@ -309,14 +440,54 @@
   const ROUNDS = 5;
   const EPOCH = Date.UTC(2026, 11, 5); // daily #1
   const LS = 'hexgame.v1';
+  const PROG_V = 2; // bump when a daily's colour sequence or in-progress format changes
+  const PASS = 50; // endless: a round under this ends the run
   const $ = (s) => document.querySelector(s);
+
+  // ---------- modes & formats ----------
+  const MODES = {
+    guess: { name: 'name it', desc: 'see a colour, type its code. 3 tries: arrows show which way to go, but every retry is worth less.' },
+    pick: { name: 'spot it', desc: 'see a code, tap its colour. every miss costs you: 100, then 50, then 20.' },
+    mix: { name: 'mix it', desc: 'drag the sliders until your colour matches. sounds easy. it is not.' },
+  };
+
+  const hx = (n, w) => n.toString(16).toUpperCase().padStart(w, '0');
+  const RGBCLS = ['r', 'g', 'b'];
+  const FMTS = {
+    hex: {
+      label: 'hex', ch: 'RGB', cls: RGBCLS, max: [255, 255, 255], base: 16, w: 2,
+      code: (v) => '#' + v.map((n) => hx(n, 2)).join(''), rgb: (v) => v,
+      tip: 'hex is just rgb in base 16: <b>#<span class="r">RR</span><span class="g">GG</span><span class="b">BB</span></b>, each pair 00–FF (0–255).<br><b>#FF0000</b> is red. <b>#808080</b> is grey. good luck with the rest.',
+    },
+    hex3: {
+      label: '#abc', ch: 'RGB', cls: RGBCLS, max: [15, 15, 15], base: 16, w: 1,
+      code: (v) => '#' + v.map((n) => hx(n, 1)).join(''), rgb: (v) => v.map((n) => n * 17),
+      tip: 'short hex, the easy one: <b>#<span class="r">R</span><span class="g">G</span><span class="b">B</span></b>, one digit per channel, 0–F.<br><b>#F00</b> is red. <b>#888</b> is grey. <b>#F80</b> is orange. only 4096 colours to learn.',
+    },
+    rgb: {
+      label: 'rgb', ch: 'RGB', cls: RGBCLS, max: [255, 255, 255], base: 10,
+      code: (v) => `rgb(${v.join(', ')})`, rgb: (v) => v,
+      tip: 'rgb is light mixed from <b><span class="r">red</span>, <span class="g">green</span>, <span class="b">blue</span></b>, each 0–255.<br><b>rgb(255, 0, 0)</b> is red. equal values are grey. all 255 is white.',
+    },
+    hsl: {
+      label: 'hsl', ch: 'HSL', cls: ['ch-h', 'ch-s', 'ch-l'], max: [359, 100, 100], base: 10, wrap: [true, false, false],
+      code: (v) => `hsl(${v[0]}, ${v[1]}%, ${v[2]}%)`, rgb: (v) => hsl2rgb(v).map(Math.round),
+      tip: 'hsl is how people think: <b><span class="ch-h">hue</span></b> is the angle on the colour wheel (0 red, 120 green, 240 blue), <b>sat</b> 0% is grey, <b>light</b> 50% is the pure colour.<br><b>hsl(30, 100%, 50%)</b> is orange.',
+    },
+  };
+  for (const F of Object.values(FMTS)) {
+    F.num = F.base === 16 ? (n) => hx(n, F.w) : String;
+    F.dnum = F.base === 16 ? (n) => n.toString(16).toUpperCase() : String;
+  }
 
   // ---------- persistence ----------
   const store = (() => {
     let data;
     try { data = JSON.parse(localStorage.getItem(LS)) || {}; } catch { data = {}; }
-    data.daily ||= {}; data.best ||= {};
-    data.mode ||= 'guess'; data.fmt ||= 'hex';
+    data.daily ||= {}; data.best ||= {}; data.endless ||= {};
+    if (!MODES[data.mode]) data.mode = 'guess';
+    if (!FMTS[data.fmt]) data.fmt = 'hex';
+    if (!['dark', 'grey', 'light'].includes(data.bg)) data.bg = 'dark';
     return {
       data,
       save() { try { localStorage.setItem(LS, JSON.stringify(data)); } catch {} },
@@ -333,13 +504,23 @@
   const hashStr = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 
   // ---------- colour helpers ----------
-  const hex2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
-  const toHex = (c) => '#' + c.map(hex2).join('');
-  const toRgb = (c) => `rgb(${c.join(', ')})`;
-  const css = (c) => toHex(c);
-  const fmtColour = (c, fmt) => fmt === 'hex' ? toHex(c) : toRgb(c);
+  // A colour is kept in its format's own numbers ("native"): rgb 0-255, short hex 0-15, hsl deg/%/%.
+  function hsl2rgb([h, s, l]) {
+    s /= 100; l /= 100;
+    const k = (n) => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+    return [f(0) * 255, f(8) * 255, f(4) * 255];
+  }
+  const toHex = (c) => '#' + c.map((n) => hx(n, 2)).join('');
+  const rgbOf = (v, fmt = S.fmt) => FMTS[fmt].rgb(v);
+  const css = (v, fmt = S.fmt) => toHex(rgbOf(v, fmt));
+  const code = (v, fmt = S.fmt) => FMTS[fmt].code(v);
   const lum = ([r, g, b]) => (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   const ink = (c) => lum(c) > 0.55 ? '#111' : '#fff';
+  const inkOf = (v, fmt = S.fmt) => ink(rgbOf(v, fmt));
+  const same = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+  const tint = (c, k) => c.map((v) => Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)));
 
   function lab([r, g, b]) {
     const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
@@ -351,23 +532,75 @@
     return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
   }
   const dE = (a, b) => { const A = lab(a), B = lab(b); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
-  const scoreOf = (d) => Math.round(100 * Math.max(0, 1 - d / 100) ** 1.6);
+  const dEn = (t, g, fmt = S.fmt) => dE(rgbOf(t, fmt), rgbOf(g, fmt));
+
+  // per-channel signed difference (hue wraps around) and the same as a fraction of the range
+  const wraps = (F, i) => !!(F.wrap && F.wrap[i]);
+  const sdiff = (a, b, i, F) => wraps(F, i) ? ((a - b) % 360 + 540) % 360 - 180 : a - b;
+  const nd = (a, b, i, F) => sdiff(a, b, i, F) / (wraps(F, i) ? 360 : F.max[i]);
+  // hue means nothing for greys, black and white
+  const hueMoot = (v) => v[1] <= 5 || v[2] <= 3 || v[2] >= 97;
+
+  // ---------- scoring ----------
+  const rawGuess = (d) => 100 * Math.max(0, 1 - d / 100) ** 1.6;
+  const TRY_MULT = [1, 0.8, 0.6];
+  const MAX_TRIES = TRY_MULT.length;
+  // you can see both colours side by side in mix, so it's scored much tighter
+  const mixScore = (d) => Math.round(100 * Math.max(0, 1 - d / 45) ** 1.4);
+  const PICK_PTS = [100, 50, 20, 0];
 
   // ---------- state ----------
   const S = {
-    mode: store.data.mode, fmt: store.data.fmt,
-    daily: false, key: '', rng: Math.random,
-    round: 0, rounds: [], locked: false, lockedAt: 0, cur: null, day: 0,
+    mode: store.data.mode, fmt: store.data.fmt, bg: store.data.bg,
+    kind: 'random', key: '', rng: Math.random,
+    round: 0, rounds: [], locked: false, lockedAt: 0, cur: null, day: 0, resumeCur: null,
   };
 
-  const today = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
-  const dayNum = () => { const d = new Date(); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - EPOCH) / 864e5) + 1; };
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const today = () => ymd(new Date());
+  const dayIdx = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
+  const dayNum = () => Math.floor((dayIdx(today()) * 864e5 - EPOCH) / 864e5) + 1;
   const dailyKey = () => `${today()}|${S.mode}|${S.fmt}`;
   const comboKey = () => `${S.mode}|${S.fmt}`;
-  const modeName = (m) => m === 'guess' ? 'colour → code' : 'code → colour';
+  const modeName = (m) => MODES[m] ? MODES[m].name : m;
+  const fmtName = (f) => FMTS[f] ? FMTS[f].label : f;
+  const roundsTotal = () => S.kind === 'endless' ? Infinity : ROUNDS;
+
+  // streak = consecutive days with at least one daily finished (any mode/format)
+  function streaks() {
+    const days = [...new Set(Object.keys(store.data.daily).map((k) => k.split('|')[0]))]
+      .filter((d) => /^\d{4}-\d\d-\d\d$/.test(d)).map(dayIdx).sort((a, b) => a - b);
+    let best = 0, run = 0, prev = null;
+    for (const d of days) { run = prev !== null && d === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+    const set = new Set(days), t = dayIdx(today());
+    let cur = 0;
+    for (let d = set.has(t) ? t : t - 1; set.has(d); d--) cur++;
+    return { cur, best, today: set.has(t) };
+  }
+
+  // ---------- fx ----------
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const buzz = (p) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch {} };
+  function burst(colours, el, n = 28) {
+    if (reduced.matches || !el) return;
+    const r = el.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('i');
+      p.className = 'fx';
+      const a = Math.random() * Math.PI * 2, v = 70 + Math.random() * 150, sz = 6 + Math.random() * 6;
+      p.style.cssText = `left:${cx}px;top:${cy}px;width:${sz}px;height:${sz * (0.5 + Math.random())}px;` +
+        `background:${colours[i % colours.length]};--dx:${Math.cos(a) * v}px;--dy:${Math.sin(a) * v + 60 + Math.random() * 90}px;` +
+        `--rot:${Math.round(Math.random() * 900 - 450)}deg;animation-delay:${Math.random() * 60}ms`;
+      p.addEventListener('animationend', () => p.remove());
+      document.body.appendChild(p);
+    }
+  }
+  function celebrate(s, t, el) {
+    const c = rgbOf(t);
+    if (s >= 90) { burst([toHex(c), toHex(tint(c, 0.45)), toHex(tint(c, -0.35))], el); buzz([12, 50, 12]); }
+    else buzz(s >= PASS ? 12 : 40);
+  }
 
   // ---------- screens ----------
   function show(id) {
@@ -380,24 +613,44 @@
     }
   }
   if (history.state && history.state.hex) history.replaceState(null, ''); // reloaded mid-game
-  window.addEventListener('popstate', () => { renderHome(); showHome(); });
+  window.addEventListener('popstate', () => { closeSheet(); renderHome(); showHome(); });
   function showHome() {
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== 'home';
     window.scrollTo(0, 0);
   }
 
   // ---------- home ----------
+  function applyBg() {
+    if (S.bg === 'dark') delete document.documentElement.dataset.bg;
+    else document.documentElement.dataset.bg = S.bg;
+    const c = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    if (c) $('#theme-color').setAttribute('content', c);
+  }
+
   function renderHome() {
     for (const seg of document.querySelectorAll('.seg')) {
       const k = seg.dataset.key;
       for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.v === S[k]));
     }
+    $('#mdesc').textContent = MODES[S.mode].desc;
+    $('#tip').innerHTML = FMTS[S.fmt].tip;
+
     const done = store.data.daily[dailyKey()];
-    const prog = store.data.prog && store.data.prog.key === dailyKey() ? store.data.prog : null;
+    const p = store.data.prog;
+    const prog = p && p.v === PROG_V && p.key === dailyKey() ? p : null;
     $('#btn-daily').textContent = done ? `daily ✓ ${done.total}`
-      : prog ? `resume ${prog.rounds.length}/${ROUNDS}` : `daily #${dayNum()}`;
-    const best = store.data.best[comboKey()];
-    $('#home-meta').textContent = best != null ? `best random (${modeName(S.mode)}, ${S.fmt}): ${best}` : '';
+      : prog ? `resume daily ${prog.rounds.length}/${ROUNDS}` : `daily #${dayNum()}`;
+
+    const lines = [];
+    const st = streaks();
+    if (st.cur) lines.push(`🔥 ${st.cur}-day streak${st.today ? '' : ' (play today to keep it)'}${st.best > st.cur ? ` · best ${st.best}` : ''}`);
+    else if (st.best) lines.push(`best streak ${st.best} days`);
+    const bits = [];
+    const best = store.data.best[comboKey()], en = store.data.endless[comboKey()];
+    if (best != null) bits.push(`random best ${best}`);
+    if (en) bits.push(`endless best ${en.run} ${en.run === 1 ? 'round' : 'rounds'}`);
+    if (bits.length) lines.push(`${bits.join(' · ')} <span style="opacity:.6">(${modeName(S.mode)}, ${fmtName(S.fmt)})</span>`);
+    $('#home-meta').innerHTML = lines.join('<br>');
   }
 
   document.querySelectorAll('.seg').forEach((seg) => {
@@ -405,133 +658,204 @@
       const b = e.target.closest('button'); if (!b) return;
       S[seg.dataset.key] = b.dataset.v;
       store.data[seg.dataset.key] = b.dataset.v; store.save();
+      if (seg.dataset.key === 'bg') { applyBg(); spinHash(); }
       renderHome();
     });
   });
 
   const hash = $('#hash');
   const spinHash = () => {
-    const c = [0, 0, 0].map(() => 60 + Math.floor(Math.random() * 196));
-    hash.style.color = css(c); hash.title = toHex(c);
+    // keep it readable on whichever backdrop is on
+    const [lo, span] = S.bg === 'light' ? [0, 190] : S.bg === 'grey' ? [0, 256] : [60, 196];
+    const c = [0, 0, 0].map(() => lo + Math.floor(Math.random() * span));
+    hash.style.color = toHex(c); hash.title = toHex(c);
   };
   hash.addEventListener('click', spinHash);
+  applyBg();
   spinHash();
 
   $('#btn-daily').addEventListener('click', () => {
     const done = store.data.daily[dailyKey()];
-    if (done) { showResults(done.rounds, true, S.mode, S.fmt, done.day); return; }
-    startGame(true);
+    if (done) { showResults(done.rounds, 'daily', S.mode, S.fmt, done.day); return; }
+    startGame('daily');
   });
-  $('#btn-random').addEventListener('click', () => startGame(false));
+  $('#btn-random').addEventListener('click', () => startGame('random'));
+  $('#btn-endless').addEventListener('click', () => startGame('endless'));
   // app left open overnight: refresh the daily button when it comes back
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#home').hidden) renderHome(); });
 
   // ---------- game ----------
-  function startGame(daily) {
-    S.daily = daily;
+  const rint = (n) => Math.floor(S.rng() * n);
+
+  // Difficulty ramp for the target colour: friendly saturated colours first, muddy ones last.
+  // [sat min, sat max, light min, light max] in hsl; null = anything at all.
+  const RAMP = [[65, 100, 38, 62], [45, 100, 26, 74], [20, 100, 16, 84], null, [3, 32, 14, 86]];
+  function genColour(r) {
+    const F = FMTS[S.fmt];
+    const L = RAMP[r < RAMP.length ? r : 3 + rint(2)];
+    if (!L) return F.max.map((m) => rint(m + 1));
+    const hsl = [rint(360), L[0] + rint(L[1] - L[0] + 1), L[2] + rint(L[3] - L[2] + 1)];
+    if (S.fmt === 'hsl') return hsl;
+    const c = hsl2rgb(hsl);
+    return S.fmt === 'hex3' ? c.map((x) => Math.round(x / 17)) : c.map(Math.round);
+  }
+
+  // everything a round needs from the rng, in a fixed order (so a resumed daily replays it exactly)
+  const setupRound = (i) => {
+    const t = genColour(i);
+    return { t, opts: S.mode === 'pick' ? makeOptions(t, i) : null };
+  };
+
+  function startGame(kind) {
+    closeSheet();
+    S.kind = kind;
     S.key = dailyKey();
-    S.rng = daily ? mulberry32(hashStr(S.key)) : mulberry32((Math.random() * 2 ** 32) >>> 0);
-    S.round = 0; S.rounds = []; S.day = dayNum();
-    if (daily && store.data.prog && store.data.prog.key === S.key) {
-      // resume: replay the rng past the rounds already played so the rest stay the same
-      S.rounds = store.data.prog.rounds;
-      for (let i = 0; i < S.rounds.length; i++) { const t = randColour(); if (S.mode === 'pick') makeOptions(t, i); }
+    S.rng = kind === 'daily' ? mulberry32(hashStr(S.key)) : mulberry32((Math.random() * 2 ** 32) >>> 0);
+    S.round = 0; S.rounds = []; S.day = dayNum(); S.resumeCur = null; S.cur = null;
+    const p = store.data.prog;
+    if (kind === 'daily' && p && p.v === PROG_V && p.key === S.key) {
+      S.rounds = p.rounds;
+      for (let i = 0; i < S.rounds.length; i++) setupRound(i);
       S.round = S.rounds.length;
+      S.resumeCur = p.cur || null;
     }
-    $('#dots').innerHTML = Array.from({ length: ROUNDS }, () => '<i class="dot"></i>').join('');
+    $('#dots').innerHTML = kind === 'endless' ? '' : Array.from({ length: ROUNDS }, () => '<i class="dot"></i>').join('');
     $('#live').textContent = '0';
+    disarmQuit();
     show('game');
     nextRound();
   }
 
-  const rint = (n) => Math.floor(S.rng() * n);
-  const randColour = () => [rint(256), rint(256), rint(256)];
-
   function updateBar() {
+    $('#live').textContent = S.rounds.reduce((a, r) => a + r.s, 0);
+    if (S.kind === 'endless') {
+      const last = S.rounds[S.rounds.length - 1];
+      $('#dots').innerHTML = S.locked && last && last.s < PASS
+        ? `<span class="run" style="color:var(--cr)">out on round ${S.round + 1}</span>`
+        : `<span class="run">round ${S.round + 1} · need ${PASS}+</span>`;
+      return;
+    }
     const dots = $('#dots').children;
     S.rounds.forEach((r, i) => { dots[i].className = 'dot'; dots[i].style.background = css(r.t); });
     if (S.round < ROUNDS && !S.locked) { dots[S.round].className = 'dot now'; dots[S.round].style.background = ''; }
-    $('#live').textContent = S.rounds.reduce((a, r) => a + r.s, 0);
   }
 
   function saveProgress() {
-    if (!S.daily) return;
-    store.data.prog = { key: S.key, rounds: S.rounds };
+    if (S.kind !== 'daily') return;
+    const cur = S.locked || !S.cur ? null : { tries: S.cur.tries, picks: S.cur.picks };
+    store.data.prog = { v: PROG_V, key: S.key, rounds: S.rounds, cur };
     store.save();
   }
 
   function nextRound() {
-    if (S.round >= ROUNDS) return finish();
+    if (S.round >= roundsTotal()) return finish();
     S.locked = false;
     window.scrollTo(0, 0);
-    const t = randColour();
-    S.cur = { t };
-    if (S.mode === 'guess') renderGuess(t); else renderPick(t);
+    const { t, opts } = setupRound(S.round);
+    S.cur = { t, opts, tries: [], picks: [] };
+    const resume = S.resumeCur; S.resumeCur = null;
+    if (S.mode === 'guess') renderGuess(t, resume);
+    else if (S.mode === 'pick') renderPick(t, opts, resume);
+    else renderMix(t);
     updateBar();
   }
 
-  // --- colour -> code ---
-  function renderGuess(t) {
-    const input = S.fmt === 'hex'
-      ? `<div class="hexin"><span>#</span><input id="hx" maxlength="7" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="RRGGBB" aria-label="hex code"></div>`
-      : `<div class="rgbin">${['R', 'G', 'B'].map((ch, i) =>
-          `<label><span class="${'rgb'[i]}">${ch}</span><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="${i < 2 ? 'next' : 'go'}" placeholder="0" data-i="${i}" aria-label="${ch} value"></label>`).join('')}</div>`;
+  const nextLabel = (s) => S.kind === 'endless' && s < PASS ? 'game over →'
+    : S.round + 1 >= roundsTotal() ? 'see results →' : 'next →';
+
+  function chanTable(t, g, fmt) {
+    const F = FMTS[fmt];
+    const rows = [...F.ch].map((ch, i) => {
+      const diff = sdiff(g[i], t[i], i, F);
+      const a = Math.abs(nd(g[i], t[i], i, F));
+      const txt = diff === 0 ? '<span class="ok">✓ exact</span>'
+        : fmt === 'hsl' && i === 0 && hueMoot(t) ? '<span class="ok">any (grey)</span>'
+        : `<span${a <= 0.04 ? ' class="ok"' : ''}>${diff > 0 ? '+' : '−'}${F.dnum(Math.abs(diff))} ${diff > 0 ? 'high' : 'low'}</span>`;
+      return `<span class="${F.cls[i]}">${ch}</span><span>${F.num(t[i])}</span><span>${F.num(g[i])}</span>${txt}`;
+    }).join('');
+    return `<div class="chan"><span class="h"></span><span class="h">answer</span><span class="h">you</span><span class="h">${F.base === 16 ? 'off by (hex)' : 'off by'}</span>${rows}</div>`;
+  }
+  const codesHTML = (t, g, fmt) =>
+    `<div class="codes"><div>answer&nbsp; <b>${code(t, fmt)}</b></div><div class="you">you&nbsp;&nbsp;&nbsp;&nbsp; ${code(g, fmt)}</div></div>`;
+  const outHTML = (s) => S.kind === 'endless' && s < PASS ? `<br><span class="out">needed ${PASS}. run over.</span>` : '';
+
+  // --- colour -> code ("name it") ---
+  function renderGuess(t, resume) {
+    const F = FMTS[S.fmt];
+    const n = 3 * (F.w || 0);
+    const input = F.base === 16
+      ? `<div class="hexin"><span>#</span><input id="hx" maxlength="${n + 1}" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="${n === 6 ? 'RRGGBB' : 'RGB'}" aria-label="hex code" style="width:${(n * 1.2).toFixed(1)}ch"></div>`
+      : `<div class="rgbin">${[...F.ch].map((ch, i) =>
+          `<label><span class="${F.cls[i]}">${ch}</span><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="${i < 2 ? 'next' : 'go'}" placeholder="0" data-i="${i}" aria-label="${ch} value"></label>`).join('')}</div>`;
     $('#stage').innerHTML = `
       <div class="prompt">what's this colour?</div>
       <div class="swatch" id="sw" style="background:${css(t)}">
         <div class="half" id="half"></div>
-        <span class="tag l" style="color:${ink(t)}">answer</span>
+        <span class="tag l" style="color:${inkOf(t)}">answer</span>
         <span class="tag rt" id="tag-you">you</span>
       </div>
       <form id="gf" style="display:flex;flex-direction:column;gap:16px" novalidate>
         ${input}
+        <div class="hint" id="hint" hidden></div>
         <div id="reveal-slot" hidden></div>
-        <button class="big" id="go" type="submit" disabled>guess</button>
+        <div class="btns">
+          <button class="big ghost" id="keep" type="button" hidden>keep</button>
+          <button class="big" id="go" type="submit" disabled>guess</button>
+        </div>
       </form>`;
 
     const go = $('#go');
+    const keep = $('#keep');
     const form = $('#gf');
-    let read;
+    const cur = S.cur;
+    const last = () => cur.tries[cur.tries.length - 1];
+    let read, setInputs, inputs;
+    // the guess button only lights up for a valid code that's different from the last try
+    const refresh = () => { const g = read(); go.disabled = !g || same(g, last()); };
 
-    if (S.fmt === 'hex') {
-      const hx = $('#hx');
+    if (F.base === 16) {
+      const hxIn = $('#hx');
+      inputs = [hxIn];
       read = () => {
-        const v = hx.value;
-        if (v.length === 6) return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16));
-        if (v.length === 3) return [...v].map((c) => parseInt(c + c, 16));
+        const v = hxIn.value;
+        if (!/^[0-9a-f]*$/i.test(v)) return null;
+        if (F.w === 2 && v.length === 6) return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16));
+        if (F.w === 2 && v.length === 3) return [...v].map((c) => parseInt(c + c, 16));
+        if (F.w === 1 && v.length === 3) return [...v].map((c) => parseInt(c, 16));
         return null;
       };
-      read = ((r) => () => (/^[0-9a-f]*$/i.test(hx.value) ? r() : null))(read);
+      setInputs = (g) => { hxIn.value = code(g).slice(1); };
       const clean = () => {
         // only rewrite the value when needed (keeps the caret, and doesn't fight
         // android keyboards mid-composition); uppercase is done by CSS
-        const v = hx.value.replace(/[^0-9a-f]/gi, '').slice(0, 6);
-        if (v !== hx.value) {
-          const pos = Math.max(0, (hx.selectionStart ?? v.length) - (hx.value.length - v.length));
-          hx.value = v;
-          try { hx.setSelectionRange(pos, pos); } catch {}
+        const v = hxIn.value.replace(/[^0-9a-f]/gi, '').slice(0, n);
+        if (v !== hxIn.value) {
+          const pos = Math.max(0, (hxIn.selectionStart ?? v.length) - (hxIn.value.length - v.length));
+          hxIn.value = v;
+          try { hxIn.setSelectionRange(pos, pos); } catch {}
         }
-        go.disabled = !read();
+        refresh();
       };
-      hx.addEventListener('input', (e) => { if (!e.isComposing) clean(); });
-      hx.addEventListener('compositionend', clean);
-      focusSoon(hx);
+      hxIn.addEventListener('input', (e) => { if (!e.isComposing) clean(); });
+      hxIn.addEventListener('compositionend', clean);
     } else {
       const ins = [...document.querySelectorAll('.rgbin input')];
+      inputs = ins;
       read = () => {
         const vals = ins.map((i) => i.value.trim());
         if (vals.some((v) => !/^\d{1,3}$/.test(v))) return null;
-        const n = vals.map(Number);
-        return n.every((x) => x <= 255) ? n : null;
+        const nums = vals.map(Number);
+        return nums.every((x, i) => x <= F.max[i]) ? nums : null;
       };
+      setInputs = (g) => ins.forEach((inp, i) => { inp.value = String(g[i]); });
       ins.forEach((inp, i) => inp.addEventListener('input', () => {
         const v = inp.value.replace(/\D/g, '').slice(0, 3);
         if (v !== inp.value) inp.value = v;
-        if (+inp.value > 255) inp.value = '255';
+        if (+inp.value > F.max[i]) inp.value = String(F.max[i]);
         // jump to the next box once another digit couldn't fit (e.g. "50", "255", "007")
-        const full = inp.value.length === 3 || (inp.value.length > 0 && +inp.value * 10 > 255);
+        const full = inp.value.length === 3 || (inp.value.length > 0 && +inp.value * 10 > F.max[i]);
         if (full && ins[i + 1] && !ins[i + 1].value) { ins[i + 1].focus(); ins[i + 1].select(); }
-        go.disabled = !read();
+        refresh();
       }));
       ins.forEach((inp, i) => inp.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && i < 2 && !read()) { e.preventDefault(); ins[i + 1].focus(); }
@@ -539,64 +863,109 @@
       ins.forEach((inp, i) => inp.addEventListener('keydown', (e) => {
         if (e.key === 'Backspace' && !inp.value && ins[i - 1]) { e.preventDefault(); ins[i - 1].focus(); }
       }));
-      focusSoon(ins[0]);
     }
+    // after a try, Enter on an unchanged code means "keep it"
+    inputs.forEach((inp) => inp.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || S.locked || !cur.tries.length) return;
+      const g = read();
+      if (g && same(g, last())) { e.preventDefault(); finalize(); }
+    }));
+    focusSoon(inputs[0]);
 
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       if (S.locked) return advance();
-      const g = read(); if (!g) return;
-      lockGuess(t, g);
+      const g = read();
+      if (!g || same(g, last())) return;
+      cur.tries.push(g);
+      saveProgress();
+      afterTry(true);
     });
+    keep.addEventListener('click', () => finalize());
+
+    function showYou(g) {
+      $('#half').style.background = css(g);
+      $('#tag-you').style.color = inkOf(g);
+      requestAnimationFrame(() => $('#sw').classList.add('split'));
+    }
+
+    function hintChips(g) {
+      return [...F.ch].map((ch, i) => {
+        let txt, ok = false;
+        if (S.fmt === 'hsl' && i === 0 && hueMoot(t)) { txt = 'any'; ok = true; } else {
+          const x = nd(g[i], t[i], i, F), a = Math.abs(x);
+          if (a <= 0.02) { txt = '✓'; ok = true; }
+          else txt = (x > 0 ? '↓' : '↑').repeat(a <= 0.1 ? 1 : a <= 0.3 ? 2 : 3);
+        }
+        return `<span class="hc${ok ? ' ok' : ''}"><span class="${F.cls[i]}">${ch}</span> ${txt}</span>`;
+      }).join('');
+    }
+
+    function afterTry(fresh) {
+      const g = last(), k = cur.tries.length - 1;
+      if (same(g, t) || k + 1 >= MAX_TRIES) return finalize();
+      const pts = Math.round(rawGuess(dEn(t, g)) * TRY_MULT[k]);
+      showYou(g);
+      const h = $('#hint');
+      h.hidden = false;
+      h.innerHTML = `<div class="hcs">${hintChips(g)}</div>
+        <div class="hmeta">try ${k + 1}/${MAX_TRIES} · that one's worth <b>${pts}</b><br>arrows = which way to go. keep it, or risk a retry.</div>`;
+      keep.hidden = false;
+      keep.textContent = `keep ${pts}`;
+      go.textContent = `retry ×${TRY_MULT[k + 1]}`;
+      refresh();
+      if (fresh) buzz(pts >= PASS ? 10 : 25);
+      if (coarse()) inputs.forEach((i) => i.blur()); // drop the keyboard so the comparison shows
+      else { inputs[0].focus(); try { inputs[0].select(); } catch {} }
+      revealNext();
+    }
+
+    function finalize() {
+      if (S.locked) return;
+      const k = cur.tries.length - 1, g = cur.tries[k];
+      const d = dEn(t, g);
+      const raw = rawGuess(d);
+      const s = Math.round(raw * TRY_MULT[k]);
+      S.locked = true;
+      S.lockedAt = performance.now();
+      S.rounds.push({ t, g, s, tries: cur.tries.slice() });
+      saveProgress();
+      form_disable();
+      form.classList.add('locked');
+      keep.hidden = true;
+      showYou(g);
+
+      const trail = cur.tries.length > 1
+        ? `<div class="trail">${cur.tries.map((x, j) => `<span><i style="background:${css(x)}"></i>${j + 1}: ${Math.round(rawGuess(dEn(t, x)))}${j ? ` ×${TRY_MULT[j]}` : ''}</span>`).join('')}</div>`
+        : '';
+      const slot = $('#reveal-slot');
+      slot.hidden = false;
+      slot.innerHTML = `
+        <div class="reveal">
+          <div class="pts"><strong>+${s}</strong><span>${roundQuip(Math.round(raw))}<br>ΔE ${d.toFixed(1)}${k ? ` · try ${k + 1} ×${TRY_MULT[k]}` : ''}${outHTML(s)}</span></div>
+          ${codesHTML(t, g, S.fmt)}
+          ${chanTable(t, g, S.fmt)}
+          ${trail}
+        </div>`;
+      go.disabled = false;
+      go.textContent = nextLabel(s);
+      go.focus({ preventScroll: true });
+      updateBar();
+      revealNext();
+      celebrate(s, t, $('#sw'));
+    }
+
+    if (resume && resume.tries && resume.tries.length) {
+      cur.tries = resume.tries.slice();
+      setInputs(last());
+      afterTry(false);
+    }
   }
 
   function focusSoon(el) {
     // don't pop the keyboard over the swatch on touch devices
-    if (matchMedia('(pointer: fine)').matches) setTimeout(() => el.focus(), 30);
-  }
-
-  function lockGuess(t, g) {
-    S.locked = true;
-    S.lockedAt = performance.now();
-    const d = dE(t, g);
-    const s = scoreOf(d);
-    S.rounds.push({ t, g, s });
-    saveProgress();
-    form_disable();
-    $('#gf').classList.add('locked');
-
-    $('#half').style.background = css(g);
-    $('#tag-you').style.color = ink(g);
-    requestAnimationFrame(() => $('#sw').classList.add('split'));
-
-    const isHex = S.fmt === 'hex';
-    const v = (n) => isHex ? hex2(n) : String(n);
-    const rows = ['R', 'G', 'B'].map((ch, i) => {
-      const diff = g[i] - t[i];
-      const txt = Math.abs(diff) <= 4 ? '<span class="ok">✓ close</span>' : (diff > 0 ? `↑ ${diff} high` : `↓ ${-diff} low`);
-      return `<span class="${'rgb'[i]}">${ch}</span><span>${v(t[i])}</span><span>${v(g[i])}</span><span>${txt}</span>`;
-    }).join('');
-
-    const slot = $('#reveal-slot');
-    slot.hidden = false;
-    slot.innerHTML = `
-      <div class="reveal">
-        <div class="pts"><strong>+${s}</strong><span>${roundQuip(s)}<br>ΔE ${d.toFixed(1)}</span></div>
-        <div style="font-size:13px;line-height:1.6">
-          <div>answer&nbsp; <b>${fmtColour(t, S.fmt)}</b></div>
-          <div style="color:var(--dim)">you&nbsp;&nbsp;&nbsp;&nbsp; ${fmtColour(g, S.fmt)}</div>
-        </div>
-        <div class="chan">
-          <span class="h"></span><span class="h">answer</span><span class="h">you</span><span class="h"></span>
-          ${rows}
-        </div>
-      </div>`;
-    const go = $('#go');
-    go.disabled = false;
-    go.textContent = S.round + 1 >= ROUNDS ? 'see results →' : 'next →';
-    go.focus({ preventScroll: true });
-    updateBar();
-    revealNext();
+    // (and don't steal focus if they've already clicked into a box)
+    if (matchMedia('(pointer: fine)').matches) setTimeout(() => { if (el.isConnected && !(document.activeElement instanceof HTMLInputElement)) el.focus(); }, 30);
   }
 
   // small screens: once the keyboard has gone, make sure "next" is on screen
@@ -702,10 +1071,11 @@
     return 'that is a whole other colour';
   }
 
-  // --- code -> colour ---
+  // --- code -> colour ("spot it") ---
   // Wrong options each change only 1–2 channels, by a clear step, so the answer can be
   // reasoned out from the code ("R = G, B higher → bluish grey") instead of being a coin flip.
-  // Difficulty ramps by adding options and shrinking the step.
+  // Difficulty ramps by adding options and shrinking the step (steps are out of 255, scaled
+  // to whatever range the format uses).
   const PICK = [
     { n: 4, step: 96 },
     { n: 4, step: 80 },
@@ -713,122 +1083,263 @@
     { n: 6, step: 60 },
     { n: 6, step: 52 },
   ];
+  const pickLevel = (r) => r < PICK.length ? PICK[r] : { n: r >= 9 ? 9 : 6, step: Math.max(28, 52 - (r - 4) * 3) };
+
   function makeOptions(t, round) {
-    const { n, step } = PICK[round];
+    const F = FMTS[S.fmt];
+    const { n, step } = pickLevel(round);
+    const span = (i) => wraps(F, i) ? 360 : F.max[i];
+    const far = (a, b, need) => Math.max(...a.map((v, i) => Math.abs(nd(v, b[i], i, F)))) >= need;
+    const rt = rgbOf(t);
     const opts = [t];
-    let minStep = step, minDE = 14, tries = 0;
-    const far = (a, b, need) => Math.max(...a.map((v, i) => Math.abs(v - b[i]))) >= need;
+    let minStep = step / 255, minDE = 14, tries = 0;
     while (opts.length < n) {
       const c = t.slice();
       const chans = [0, 1, 2];
       const k = S.rng() < 0.65 ? 1 : 2; // how many channels to change
       for (let m = 0; m < k; m++) {
         const ch = chans.splice(rint(chans.length), 1)[0];
-        const amt = Math.round(minStep * (1 + S.rng() * 0.4));
+        const amt = Math.max(1, Math.round(minStep * (1 + S.rng() * 0.4) * span(ch)));
         let dir = S.rng() < 0.5 ? -1 : 1;
-        // if that direction would hit 0/255 and lose most of the change, go the other way
-        if ((dir > 0 && t[ch] + amt > 255) || (dir < 0 && t[ch] - amt < 0)) dir = -dir;
-        c[ch] = Math.max(0, Math.min(255, t[ch] + dir * amt));
+        if (wraps(F, ch)) { c[ch] = ((t[ch] + dir * amt) % 360 + 360) % 360; continue; }
+        // if that direction would hit the edge and lose most of the change, go the other way
+        if ((dir > 0 && t[ch] + amt > F.max[ch]) || (dir < 0 && t[ch] - amt < 0)) dir = -dir;
+        c[ch] = Math.max(0, Math.min(F.max[ch], t[ch] + dir * amt));
       }
-      const ok = far(c, t, minStep * 0.8) && dE(c, t) >= minDE &&
-        opts.every((o) => o === t || (far(o, c, minStep * 0.5) && dE(o, c) >= minDE * 0.6));
+      const rc = rgbOf(c);
+      const ok = far(c, t, minStep * 0.8) && dE(rc, rt) >= minDE &&
+        opts.every((o) => o === t || (far(o, c, minStep * 0.5) && dE(rgbOf(o), rc) >= minDE * 0.6));
       if (ok) opts.push(c);
       if (++tries % 300 === 0) { minStep *= 0.85; minDE *= 0.85; } // relax if stuck
-      if (tries > 5000) opts.push(t.map(() => rint(256)));
+      if (tries > 5000) opts.push(F.max.map((mx) => rint(mx + 1)));
     }
     // shuffle (seeded)
     for (let i = opts.length - 1; i > 0; i--) { const j = rint(i + 1); [opts[i], opts[j]] = [opts[j], opts[i]]; }
     return opts;
   }
 
-  function renderPick(t) {
-    const opts = makeOptions(t, S.round);
-    S.cur.opts = opts;
+  const optLabel = (c) => S.fmt === 'rgb' || S.fmt === 'hsl' ? c.join(',') : code(c);
+
+  function renderPick(t, opts, resume) {
+    const cls = S.fmt === 'rgb' || S.fmt === 'hsl' ? S.fmt : '';
     $('#stage').innerHTML = `
       <div class="prompt">which one is</div>
-      <div class="code ${S.fmt}">${fmtColour(t, S.fmt)}</div>
+      <div class="code ${cls}">${code(t)}</div>
       <div class="grid${opts.length === 4 ? ' g4' : ''}" id="grid">
-        ${opts.map((c, i) => `<button class="opt-sw" data-i="${i}" style="background:${css(c)};color:${ink(c)}" aria-label="option ${i + 1}"></button>`).join('')}
+        ${opts.map((c, i) => `<button class="opt-sw" data-i="${i}" style="background:${css(c)};color:${inkOf(c)}" aria-label="option ${i + 1}"></button>`).join('')}
       </div>
+      <div class="pmsg" id="pmsg">${opts.length} options · first pick ${PICK_PTS[0]}</div>
       <div id="reveal-slot" hidden></div>
       <button class="big" id="go" hidden>next →</button>`;
 
     $('#grid').addEventListener('click', (e) => {
       const b = e.target.closest('.opt-sw');
-      if (!b || S.locked) return;
-      pick(t, opts, +b.dataset.i);
+      if (b) pick(+b.dataset.i);
     });
     $('#go').addEventListener('click', advance);
+
+    if (resume && resume.picks && resume.picks.length) {
+      S.cur.picks = resume.picks.slice();
+      S.cur.picks.forEach(markWrong);
+      pickMsg();
+    }
   }
 
-  function pick(t, opts, i) {
+  function markWrong(i) {
+    const b = $('#grid').children[i];
+    b.disabled = true;
+    b.classList.add('wrong');
+    b.innerHTML = `<span class="lab">${optLabel(S.cur.opts[i])}</span><span class="mark">✗</span>`;
+  }
+  function pickMsg() {
+    const nxt = PICK_PTS[Math.min(S.cur.picks.length, PICK_PTS.length - 1)];
+    $('#pmsg').textContent = nxt ? `nope. next pick is worth ${nxt}` : 'nope. keep going (no points left)';
+  }
+
+  function pick(i) {
+    const cur = S.cur;
+    if (S.locked || !cur || !cur.opts) return;
+    const b = $('#grid').children[i];
+    if (!b || b.disabled) return;
+    cur.picks.push(i);
+    if (!same(cur.opts[i], cur.t)) {
+      markWrong(i);
+      pickMsg();
+      saveProgress();
+      buzz(40);
+      return;
+    }
+    finalizePick(b);
+  }
+
+  function finalizePick(btn) {
+    const cur = S.cur, t = cur.t, opts = cur.opts;
+    const n = cur.picks.length;
+    const s = PICK_PTS[Math.min(n - 1, PICK_PTS.length - 1)];
     S.locked = true;
     S.lockedAt = performance.now();
-    const g = opts[i];
-    const right = g === t;
-    const d = dE(t, g);
-    const s = right ? 100 : 0;
-    S.rounds.push({ t, g, s });
+    const first = opts[cur.picks[0]];
+    S.rounds.push({ t, g: first, s, picks: cur.picks.map((j) => opts[j]) });
     saveProgress();
 
     const grid = $('#grid');
     grid.classList.add('done');
     [...grid.children].forEach((b, j) => {
       b.disabled = true;
-      b.insertAdjacentHTML('afterbegin', `<span class="lab">${S.fmt === 'hex' ? toHex(opts[j]) : opts[j].join(',')}</span>`);
-      if (opts[j] === t) { b.classList.add('right'); b.insertAdjacentHTML('beforeend', '<span class="mark">✓</span>'); }
-      if (j === i) { b.classList.add('picked'); if (!right) b.insertAdjacentHTML('beforeend', '<span class="mark">✗</span>'); }
+      if (b.classList.contains('wrong')) return;
+      b.insertAdjacentHTML('afterbegin', `<span class="lab">${optLabel(opts[j])}</span>`);
+      if (same(opts[j], t)) { b.classList.add('right'); b.insertAdjacentHTML('beforeend', '<span class="mark">✓</span>'); }
     });
+    $('#pmsg').hidden = true;
 
     const slot = $('#reveal-slot');
     slot.hidden = false;
     slot.innerHTML = `
       <div class="reveal">
-        <div class="pts"><strong>+${s}</strong><span>${right ? pickWin() : `nope. off by ΔE ${d.toFixed(1)}`}</span></div>
+        <div class="pts"><strong>+${s}</strong><span>${n === 1 ? pickWin() : `found it on pick ${n}<br>first pick off by ΔE ${dEn(t, first).toFixed(1)}`}${outHTML(s)}</span></div>
       </div>`;
     const go = $('#go');
     go.hidden = false;
-    go.textContent = S.round + 1 >= ROUNDS ? 'see results →' : 'next →';
+    go.textContent = nextLabel(s);
     go.focus({ preventScroll: true });
     updateBar();
+    celebrate(s, t, btn);
   }
 
-  const pickWin = () => ['nice eye', 'easy', 'calibrated', 'clean', 'yep'][Math.floor(Math.random() * 5)];
+  const pickWin = () => ['nice eye', 'easy', 'calibrated', 'clean', 'yep', 'first try', 'no notes'][Math.floor(Math.random() * 7)];
+
+  // --- sliders ("mix it") ---
+  function sliderTrack(v, i) {
+    const F = FMTS[S.fmt];
+    const stops = S.fmt === 'hsl' && i === 0 ? [0, 60, 120, 180, 240, 300, 359] : [0, 0.25, 0.5, 0.75, 1].map((x) => x * F.max[i]);
+    return `linear-gradient(90deg, ${stops.map((x) => { const c = v.slice(); c[i] = Math.round(x); return css(c); }).join(', ')})`;
+  }
+
+  function renderMix(t) {
+    const F = FMTS[S.fmt];
+    const start = S.fmt === 'hsl' ? [0, 0, 50] : F.max.map((m) => Math.round(m / 2));
+    $('#stage').innerHTML = `
+      <div class="prompt">match it</div>
+      <div class="swatch mixsw split" id="sw" style="background:${css(t)}">
+        <div class="half" id="half"></div>
+        <span class="tag l" style="color:${inkOf(t)}">target</span>
+        <span class="tag rt" id="tag-you">you</span>
+      </div>
+      <form id="mf" style="display:flex;flex-direction:column;gap:14px" novalidate>
+        <div class="sliders">${[...F.ch].map((ch, i) => `
+          <label class="sl"><span class="${F.cls[i]}">${ch}</span><input type="range" min="0" max="${F.max[i]}" step="1" value="${start[i]}" aria-label="${ch}"><output></output></label>`).join('')}
+        </div>
+        <div id="reveal-slot" hidden></div>
+        <button class="big" id="go" type="submit">lock it in</button>
+      </form>`;
+    const sl = [...document.querySelectorAll('.sl input')];
+    const val = () => sl.map((s) => +s.value);
+    const upd = () => {
+      const v = val(), c = css(v);
+      $('#half').style.background = c;
+      $('#tag-you').style.color = inkOf(v);
+      sl.forEach((s, i) => {
+        s.style.setProperty('--track', sliderTrack(v, i));
+        s.style.setProperty('--cur', c);
+        s.nextElementSibling.textContent = F.num(v[i]);
+      });
+    };
+    sl.forEach((s) => s.addEventListener('input', upd));
+    upd();
+    $('#mf').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (S.locked) return advance();
+      lockMix(t, val(), sl);
+    });
+  }
+
+  function lockMix(t, g, sl) {
+    S.locked = true;
+    S.lockedAt = performance.now();
+    const d = dEn(t, g);
+    const s = mixScore(d);
+    S.rounds.push({ t, g, s });
+    saveProgress();
+    sl.forEach((x) => { x.disabled = true; });
+    const slot = $('#reveal-slot');
+    slot.hidden = false;
+    slot.innerHTML = `
+      <div class="reveal">
+        <div class="pts"><strong>+${s}</strong><span>${roundQuip(s)}<br>ΔE ${d.toFixed(1)}${outHTML(s)}</span></div>
+        ${codesHTML(t, g, S.fmt)}
+        ${chanTable(t, g, S.fmt)}
+      </div>`;
+    const go = $('#go');
+    go.textContent = nextLabel(s);
+    go.focus({ preventScroll: true });
+    updateBar();
+    revealNext();
+    celebrate(s, t, $('#sw'));
+  }
 
   function advance() {
     // a double-tap / double-Enter on "guess" shouldn't skip straight past the reveal
-    if (performance.now() - S.lockedAt < 450) return;
+    if (!S.locked || performance.now() - S.lockedAt < 450) return;
+    const last = S.rounds[S.rounds.length - 1];
+    if (S.kind === 'endless' && last && last.s < PASS) return finish();
     S.round++;
     nextRound();
   }
 
   document.addEventListener('keydown', (e) => {
+    if (!$('#sheet').hidden) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); closeSheet(); } return; }
     if ($('#game').hidden) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (S.mode === 'pick' && !S.locked && /^[1-6]$/.test(e.key) && +e.key <= S.cur.opts.length) {
-      const i = +e.key - 1; pick(S.cur.t, S.cur.opts, i);
-    } else if (S.mode === 'pick' && S.locked && e.key === 'Enter' && document.activeElement !== $('#go')) {
-      e.preventDefault(); advance();
+    const go = $('#go');
+    if (S.mode === 'pick' && !S.locked && /^[1-9]$/.test(e.key) && S.cur && +e.key <= S.cur.opts.length) {
+      pick(+e.key - 1);
+    } else if (S.mode !== 'guess' && e.key === 'Enter' && document.activeElement !== go) {
+      if (S.locked) { e.preventDefault(); advance(); }
+      else if (S.mode === 'mix') { e.preventDefault(); go.click(); }
     } else if (e.key === 'Escape') {
-      goHome();
+      tryQuit();
     }
   });
 
-  $('#btn-quit').addEventListener('click', goHome);
+  // leaving a random/endless run mid-way throws it away, so ask once
+  const quitBtn = $('#btn-quit');
+  let quitArmed = 0;
+  function disarmQuit() { quitArmed = 0; quitBtn.textContent = '←'; quitBtn.classList.remove('arm'); }
+  function tryQuit() {
+    const inRun = S.kind !== 'daily' && !$('#game').hidden &&
+      (S.rounds.length > 0 || (S.cur && (S.cur.tries.length || S.cur.picks.length)));
+    if (inRun && performance.now() - quitArmed > 2500) {
+      quitArmed = performance.now();
+      quitBtn.textContent = '← quit run?';
+      quitBtn.classList.add('arm');
+      setTimeout(() => { if (performance.now() - quitArmed >= 2400) disarmQuit(); }, 2500);
+      return;
+    }
+    disarmQuit();
+    goHome();
+  }
+  quitBtn.addEventListener('click', tryQuit);
 
   // ---------- results ----------
   function finish() {
     const total = S.rounds.reduce((a, r) => a + r.s, 0);
-    const rounds = S.rounds.map((r) => ({ t: r.t, g: r.g, s: r.s }));
-    if (S.daily) {
+    const rounds = S.rounds.map((r) => ({ ...r }));
+    const fresh = { done: true };
+    const k = comboKey();
+    if (S.kind === 'daily') {
       store.data.daily[S.key] = { total, rounds, day: S.day };
       delete store.data.prog;
+    } else if (S.kind === 'random') {
+      fresh.prev = store.data.best[k];
+      if (fresh.prev == null || total > fresh.prev) { store.data.best[k] = total; fresh.best = fresh.prev != null; }
     } else {
-      const k = comboKey();
-      if (store.data.best[k] == null || total > store.data.best[k]) store.data.best[k] = total;
+      const run = rounds.filter((r) => r.s >= PASS).length;
+      const e = store.data.endless[k];
+      fresh.prev = e;
+      if (!e || run > e.run || (run === e.run && total > e.score)) { store.data.endless[k] = { run, score: total }; fresh.best = !!e && run > e.run; }
     }
     store.save();
-    showResults(rounds, S.daily, S.mode, S.fmt, S.day);
+    showResults(rounds, S.kind, S.mode, S.fmt, S.day, fresh);
   }
 
   function totalQuip(t) {
@@ -839,32 +1350,120 @@
     if (t >= 100) return 'were your eyes open?';
     return '#000000 performance.';
   }
+  function runQuip(n) {
+    if (n >= 20) return 'are you a monitor?';
+    if (n >= 12) return 'unreasonably good.';
+    if (n >= 7) return 'long run. nice eyes.';
+    if (n >= 3) return 'decent run.';
+    if (n >= 1) return 'short and sweet.';
+    return 'out on round one. bold.';
+  }
 
   const square = (s, mode) => mode === 'pick'
-    ? (s ? '🟩' : '⬛')
+    ? (s >= 100 ? '🟩' : s >= 50 ? '🟨' : s > 0 ? '🟧' : '⬛')
     : s >= 90 ? '🟩' : s >= 70 ? '🟨' : s >= 45 ? '🟧' : s >= 20 ? '🟥' : '⬛';
 
   let shareText = '';
-  function showResults(rounds, daily, mode, fmt, day) {
+  let shown = null; // { rounds, mode, fmt } on the results screen, for the detail sheet
+  function showResults(rounds, kind, mode, fmt, day, fresh = {}) {
     const total = rounds.reduce((a, r) => a + r.s, 0);
-    $('#res-title').textContent = `${daily ? `daily #${day}` : 'random'} · ${modeName(mode)} · ${fmt}`;
-    $('#res-score').textContent = total;
-    $('#res-quip').textContent = totalQuip(total);
-    $('#res-rounds').innerHTML = rounds.map((r) => `
-      <div class="rd">
-        <div class="pair"><i style="background:${css(r.t)}"></i><i style="background:${css(r.g)}"></i></div>
-        <div class="txt"><span>${fmtColour(r.t, fmt)}</span><span>you ${fmtColour(r.g, fmt)}</span></div>
-        <b>${r.s}</b>
-      </div>`).join('');
+    const endless = kind === 'endless';
+    const run = rounds.filter((r) => r.s >= PASS).length;
+    const kindLbl = kind === 'daily' ? `daily #${day}` : kind;
+    const combo = `${mode}|${fmt}`;
+    shown = { rounds, mode, fmt };
+
+    $('#res-title').textContent = `${kindLbl} · ${modeName(mode)} · ${fmtName(fmt)}`;
+    $('#res-score').textContent = endless ? run : total;
+    $('#res-of').textContent = endless ? ` ${run === 1 ? 'round' : 'rounds'} · ${total} pts` : ' / 500';
+    $('#res-quip').textContent = endless ? runQuip(run) : totalQuip(total);
+
+    // stats
+    let stats = '';
+    const st = streaks();
+    if (kind === 'daily') {
+      if (st.cur) stats += `<div>🔥 <b>${st.cur}</b>-day streak${st.best > st.cur ? ` · best ${st.best}` : ''}</div>`;
+      const totals = Object.entries(store.data.daily).filter(([k]) => k.endsWith('|' + combo)).map(([, v]) => v.total);
+      if (totals.length) {
+        const bk = [0, 0, 0, 0, 0];
+        totals.forEach((x) => { bk[Math.min(4, Math.floor(x / 100))]++; });
+        const mx = Math.max(...bk), me = Math.min(4, Math.floor(total / 100));
+        const avg = Math.round(totals.reduce((a, b) => a + b, 0) / totals.length);
+        stats += `<div>played <b>${totals.length}</b> · average <b>${avg}</b></div>
+          <div class="hist">${bk.map((n, i) => `<div class="hb${i === me ? ' me' : ''}"><span>${n || ''}</span><i style="height:${4 + Math.round((n / mx) * 40)}px"></i><em>${i * 100}+</em></div>`).join('')}</div>`;
+      }
+    } else if (kind === 'random') {
+      const best = store.data.best[combo];
+      stats += fresh.best ? `<div class="new">new best! (was ${fresh.prev})</div>` : best != null ? `<div>best <b>${best}</b></div>` : '';
+    } else {
+      const e = store.data.endless[combo];
+      stats += fresh.best ? `<div class="new">new best run! (was ${fresh.prev.run})</div>` : e ? `<div>best run <b>${e.run}</b></div>` : '';
+    }
+    $('#res-stats').innerHTML = stats;
+    $('#res-stats').hidden = !stats;
+
+    $('#res-rounds').innerHTML = rounds.map((r, i) => `
+      <button class="rd" data-i="${i}" aria-label="round ${i + 1} details">
+        <div class="pair"><i style="background:${css(r.t, fmt)}"></i><i style="background:${css(r.g, fmt)}"></i></div>
+        <div class="txt"><span>${code(r.t, fmt)}</span><span>you ${code(r.g, fmt)}</span></div>
+        <b>${r.s}</b><span class="chev">›</span>
+      </button>`).join('');
     $('#toast').textContent = '';
+    $('#btn-again').textContent = endless ? 'go again' : 'play random';
+    $('#btn-again').dataset.kind = endless ? 'endless' : 'random';
+
     const url = (location.origin + location.pathname).replace(/\/(index\.html)?$/, '').replace(/^https?:\/\//, '');
-    shareText = `#HEX? ${daily ? `daily #${day}` : 'random'} · ${modeName(mode)} · ${fmt}\n${rounds.map((r) => square(r.s, mode)).join('')} ${total}/500\n${url}`;
+    const squares = rounds.map((r) => square(r.s, mode)).join('');
+    const tail = endless ? ` run ${run} · ${total}pts` : ` ${total}/500`;
+    const streakTxt = kind === 'daily' && st.cur >= 2 ? ` 🔥${st.cur}` : '';
+    shareText = `#HEX? ${kindLbl} · ${modeName(mode)} · ${fmtName(fmt)}\n${squares}${tail}${streakTxt}\n${url}`;
     show('results');
+
+    if (fresh.done && (fresh.best || (!endless && total >= 400) || (endless && run >= 10))) {
+      setTimeout(() => burst(rounds.map((r) => css(r.t, fmt)), $('#res-score'), 40), 250);
+      buzz([15, 60, 15, 60, 15]);
+    }
   }
 
+  $('#res-rounds').addEventListener('click', (e) => {
+    const b = e.target.closest('.rd');
+    if (b && shown) openSheet(+b.dataset.i);
+  });
+
+  // ---------- round detail ----------
+  function openSheet(i) {
+    const { rounds, mode, fmt } = shown;
+    const r = rounds[i];
+    if (!r) return;
+    const t = r.t, g = r.g;
+    let trail = '';
+    if (r.tries && r.tries.length > 1) {
+      trail = `<div class="trail">${r.tries.map((x, j) => `<span><i style="background:${css(x, fmt)}"></i>${code(x, fmt)} · ${Math.round(rawGuess(dEn(t, x, fmt)))}${j ? ` ×${TRY_MULT[j]}` : ''}</span>`).join('')}</div>`;
+    } else if (r.picks && r.picks.length > 1) {
+      trail = `<div class="trail">${r.picks.map((x) => `<span><i style="background:${css(x, fmt)}"></i>${code(x, fmt)} ${same(x, t) ? '✓' : '✗'}</span>`).join('')}</div>`;
+    }
+    $('#card').innerHTML = `
+      <div class="bigsplit">
+        <i style="background:${css(t, fmt)}"></i><i style="background:${css(g, fmt)}"></i>
+        <span style="left:12px;color:${inkOf(t, fmt)}">answer</span>
+        <span style="right:12px;color:${inkOf(g, fmt)}">${mode === 'pick' && r.picks ? 'first pick' : 'you'}</span>
+      </div>
+      <div class="pts"><strong>${r.s}</strong><span>round ${i + 1} · ${modeName(mode)}<br>ΔE ${dEn(t, g, fmt).toFixed(1)}</span></div>
+      ${codesHTML(t, g, fmt)}
+      ${same(t, g) ? '' : chanTable(t, g, fmt)}
+      ${trail}
+      <button class="big ghost" id="sheet-close">close</button>`;
+    $('#sheet').hidden = false;
+    $('#sheet-close').focus({ preventScroll: true });
+  }
+  function closeSheet() { $('#sheet').hidden = true; }
+  $('#sheet').addEventListener('click', (e) => {
+    if (e.target.id === 'sheet' || e.target.id === 'sheet-close') closeSheet();
+  });
+
   $('#btn-share').addEventListener('click', async () => {
-    const coarse = matchMedia('(pointer: coarse)').matches;
-    if (coarse && navigator.share) {
+    const isCoarse = matchMedia('(pointer: coarse)').matches;
+    if (isCoarse && navigator.share) {
       try { await navigator.share({ text: shareText }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
     }
     try {
@@ -877,10 +1476,12 @@
     }
     $('#toast').textContent = 'copied to clipboard';
   });
-  $('#btn-again').addEventListener('click', () => startGame(false));
+  $('#btn-again').addEventListener('click', (e) => startGame(e.currentTarget.dataset.kind || 'random'));
   $('#btn-home').addEventListener('click', goHome);
 
   function goHome() {
+    closeSheet();
+    disarmQuit();
     renderHome();
     if (history.state && history.state.hex) history.back(); // popstate shows home
     else showHome();
