@@ -62,6 +62,8 @@
     padding: 0;
   }
   button:focus-visible, input:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  button, input, label { touch-action: manipulation; } /* no double-tap zoom on iOS */
+  input { -webkit-user-select: text; user-select: text; }
 
   /* ---------- home ---------- */
   #home, #results { justify-content: center; }
@@ -92,7 +94,7 @@
     transition: background .15s, color .15s;
   }
   .seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
-  .seg button:not([aria-pressed="true"]):hover { color: var(--fg); }
+  @media (hover: hover) { .seg button:not([aria-pressed="true"]):hover { color: var(--fg); } }
 
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .big {
@@ -121,7 +123,7 @@
   /* ---------- game ---------- */
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 32px; }
   .bar button { color: var(--dim); font-size: 18px; width: 32px; text-align: left; }
-  .bar button:hover { color: var(--fg); }
+  @media (hover: hover) { .bar button:hover { color: var(--fg); } }
   .dots { display: flex; gap: 7px; }
   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); transition: background .3s; }
   .dot.now { background: var(--dim); }
@@ -166,6 +168,7 @@
   .rgbin input { padding: 0; }
   .hexin input:focus-visible, .rgbin input:focus-visible { outline: none; }
   #game.typing .prompt { display: none; }
+  #gf.locked .hexin, #gf.locked .rgbin { display: none; }
   #hx::placeholder { color: var(--line); }
   .rgbin label {
     flex: 1;
@@ -175,8 +178,6 @@
   }
   .rgbin input { width: 100%; text-align: center; font-size: 26px; }
   .rgbin input::placeholder { color: var(--line); }
-  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-  input[type=number] { -moz-appearance: textfield; appearance: textfield; }
   input:disabled { opacity: .6; }
 
   .reveal {
@@ -213,7 +214,7 @@
     padding-bottom: 8px;
     font-size: 10.5px;
   }
-  .opt-sw:not(:disabled):hover { transform: scale(1.03); }
+  @media (hover: hover) { .opt-sw:not(:disabled):hover { transform: scale(1.03); } }
   .opt-sw:disabled { cursor: default; }
   .opt-sw .lab { opacity: 0; transition: opacity .3s; }
   .grid.done .opt-sw .lab { opacity: .9; }
@@ -235,7 +236,7 @@
   .rd .txt span:last-child { color: var(--dim); }
   .rd b { font-variant-numeric: tabular-nums; }
   .link { color: var(--dim); align-self: center; padding: 6px; }
-  .link:hover { color: var(--fg); }
+  @media (hover: hover) { .link:hover { color: var(--fg); } }
   .toast { text-align: center; color: var(--dim); font-size: 12px; min-height: 1.2em; margin-top: -8px; }
 </style>
 </head>
@@ -355,7 +356,7 @@
   const S = {
     mode: store.data.mode, fmt: store.data.fmt,
     daily: false, key: '', rng: Math.random,
-    round: 0, rounds: [], locked: false, cur: null,
+    round: 0, rounds: [], locked: false, lockedAt: 0, cur: null, day: 0,
   };
 
   const today = () => {
@@ -371,6 +372,17 @@
   function show(id) {
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
     window.scrollTo(0, 0);
+    if (id !== 'home') {
+      // one history entry for "away from home", so back (android button / swipe) returns home
+      if (history.state && history.state.hex) history.replaceState({ hex: id }, '');
+      else history.pushState({ hex: id }, '');
+    }
+  }
+  if (history.state && history.state.hex) history.replaceState(null, ''); // reloaded mid-game
+  window.addEventListener('popstate', () => { renderHome(); showHome(); });
+  function showHome() {
+    for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== 'home';
+    window.scrollTo(0, 0);
   }
 
   // ---------- home ----------
@@ -380,7 +392,9 @@
       for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.v === S[k]));
     }
     const done = store.data.daily[dailyKey()];
-    $('#btn-daily').textContent = done ? `daily ✓ ${done.total}` : `daily #${dayNum()}`;
+    const prog = store.data.prog && store.data.prog.key === dailyKey() ? store.data.prog : null;
+    $('#btn-daily').textContent = done ? `daily ✓ ${done.total}`
+      : prog ? `resume ${prog.rounds.length}/${ROUNDS}` : `daily #${dayNum()}`;
     const best = store.data.best[comboKey()];
     $('#home-meta').textContent = best != null ? `best random (${modeName(S.mode)}, ${S.fmt}): ${best}` : '';
   }
@@ -408,13 +422,21 @@
     startGame(true);
   });
   $('#btn-random').addEventListener('click', () => startGame(false));
+  // app left open overnight: refresh the daily button when it comes back
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#home').hidden) renderHome(); });
 
   // ---------- game ----------
   function startGame(daily) {
     S.daily = daily;
     S.key = dailyKey();
     S.rng = daily ? mulberry32(hashStr(S.key)) : mulberry32((Math.random() * 2 ** 32) >>> 0);
-    S.round = 0; S.rounds = [];
+    S.round = 0; S.rounds = []; S.day = dayNum();
+    if (daily && store.data.prog && store.data.prog.key === S.key) {
+      // resume: replay the rng past the rounds already played so the rest stay the same
+      S.rounds = store.data.prog.rounds;
+      for (let i = 0; i < S.rounds.length; i++) { const t = randColour(); if (S.mode === 'pick') makeOptions(t, i); }
+      S.round = S.rounds.length;
+    }
     $('#dots').innerHTML = Array.from({ length: ROUNDS }, () => '<i class="dot"></i>').join('');
     $('#live').textContent = '0';
     show('game');
@@ -431,9 +453,16 @@
     $('#live').textContent = S.rounds.reduce((a, r) => a + r.s, 0);
   }
 
+  function saveProgress() {
+    if (!S.daily) return;
+    store.data.prog = { key: S.key, rounds: S.rounds };
+    store.save();
+  }
+
   function nextRound() {
     if (S.round >= ROUNDS) return finish();
     S.locked = false;
+    window.scrollTo(0, 0);
     const t = randColour();
     S.cur = { t };
     if (S.mode === 'guess') renderGuess(t); else renderPick(t);
@@ -443,9 +472,9 @@
   // --- colour -> code ---
   function renderGuess(t) {
     const input = S.fmt === 'hex'
-      ? `<div class="hexin"><span>#</span><input id="hx" maxlength="7" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="RRGGBB" aria-label="hex code"></div>`
+      ? `<div class="hexin"><span>#</span><input id="hx" maxlength="7" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="RRGGBB" aria-label="hex code"></div>`
       : `<div class="rgbin">${['R', 'G', 'B'].map((ch, i) =>
-          `<label><span class="${'rgb'[i]}">${ch}</span><input type="number" inputmode="numeric" min="0" max="255" placeholder="0" data-i="${i}" aria-label="${ch} value"></label>`).join('')}</div>`;
+          `<label><span class="${'rgb'[i]}">${ch}</span><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="${i < 2 ? 'next' : 'go'}" placeholder="0" data-i="${i}" aria-label="${ch} value"></label>`).join('')}</div>`;
     $('#stage').innerHTML = `
       <div class="prompt">what's this colour?</div>
       <div class="swatch" id="sw" style="background:${css(t)}">
@@ -471,10 +500,20 @@
         if (v.length === 3) return [...v].map((c) => parseInt(c + c, 16));
         return null;
       };
-      hx.addEventListener('input', () => {
-        hx.value = hx.value.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 6);
+      read = ((r) => () => (/^[0-9a-f]*$/i.test(hx.value) ? r() : null))(read);
+      const clean = () => {
+        // only rewrite the value when needed (keeps the caret, and doesn't fight
+        // android keyboards mid-composition); uppercase is done by CSS
+        const v = hx.value.replace(/[^0-9a-f]/gi, '').slice(0, 6);
+        if (v !== hx.value) {
+          const pos = Math.max(0, (hx.selectionStart ?? v.length) - (hx.value.length - v.length));
+          hx.value = v;
+          try { hx.setSelectionRange(pos, pos); } catch {}
+        }
         go.disabled = !read();
-      });
+      };
+      hx.addEventListener('input', (e) => { if (!e.isComposing) clean(); });
+      hx.addEventListener('compositionend', clean);
       focusSoon(hx);
     } else {
       const ins = [...document.querySelectorAll('.rgbin input')];
@@ -485,10 +524,16 @@
         return n.every((x) => x <= 255) ? n : null;
       };
       ins.forEach((inp, i) => inp.addEventListener('input', () => {
-        inp.value = inp.value.replace(/\D/g, '').slice(0, 3);
+        const v = inp.value.replace(/\D/g, '').slice(0, 3);
+        if (v !== inp.value) inp.value = v;
         if (+inp.value > 255) inp.value = '255';
-        if (inp.value.length === 3 && ins[i + 1]) ins[i + 1].focus();
+        // jump to the next box once another digit couldn't fit (e.g. "50", "255", "007")
+        const full = inp.value.length === 3 || (inp.value.length > 0 && +inp.value * 10 > 255);
+        if (full && ins[i + 1] && !ins[i + 1].value) { ins[i + 1].focus(); ins[i + 1].select(); }
         go.disabled = !read();
+      }));
+      ins.forEach((inp, i) => inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && i < 2 && !read()) { e.preventDefault(); ins[i + 1].focus(); }
       }));
       ins.forEach((inp, i) => inp.addEventListener('keydown', (e) => {
         if (e.key === 'Backspace' && !inp.value && ins[i - 1]) { e.preventDefault(); ins[i - 1].focus(); }
@@ -511,10 +556,13 @@
 
   function lockGuess(t, g) {
     S.locked = true;
+    S.lockedAt = performance.now();
     const d = dE(t, g);
     const s = scoreOf(d);
     S.rounds.push({ t, g, s });
+    saveProgress();
     form_disable();
+    $('#gf').classList.add('locked');
 
     $('#half').style.background = css(g);
     $('#tag-you').style.color = ink(g);
@@ -547,6 +595,18 @@
     go.textContent = S.round + 1 >= ROUNDS ? 'see results →' : 'next →';
     go.focus({ preventScroll: true });
     updateBar();
+    revealNext();
+  }
+
+  // small screens: once the keyboard has gone, make sure "next" is on screen
+  function revealNext() {
+    if (!coarse()) return;
+    setTimeout(() => {
+      const go = $('#go');
+      if (!go || $('#game').hidden) return;
+      const vh = vv ? vv.height : window.innerHeight;
+      if (go.getBoundingClientRect().bottom > vh - 8) go.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    }, 350);
   }
 
   // ---- mobile keyboard: shrink the swatch so everything fits above the keyboard ----
@@ -560,6 +620,7 @@
   try { kbH = +localStorage.getItem(KB) || 0; } catch {}
   let layoutH = document.documentElement.clientHeight;
   let typingKb = 0; // keyboard height the current layout was computed for (0 = not typing)
+  let kbSeen = false; // keyboard has actually been up during this typing session
 
   function layoutTyping(kb) {
     const game = $('#game');
@@ -567,6 +628,7 @@
     const on = kb > 0 && !!sw;
     game.classList.toggle('typing', on);
     typingKb = on ? kb : 0;
+    if (!on) kbSeen = false;
     if (!sw) return;
     if (!on) { sw.style.height = ''; sw.style.aspectRatio = ''; return; }
     sw.style.aspectRatio = 'auto';
@@ -602,7 +664,9 @@
     vv.addEventListener('resize', () => {
       if (!typingKb) { layoutH = document.documentElement.clientHeight; return; }
       const real = Math.round(layoutH - vv.height);
+      if (real < 60 && kbSeen) { layoutTyping(0); return; } // keyboard closed but input kept focus (android back)
       if (real < 120) return; // keyboard not (fully) up yet
+      kbSeen = true;
       if (real !== kbH) { kbH = real; try { localStorage.setItem(KB, String(real)); } catch {} }
       if (Math.abs(real - typingKb) > 4) layoutTyping(real); // correct the first-time guess once
     });
@@ -649,7 +713,7 @@
       <div class="prompt">which one is</div>
       <div class="code ${S.fmt}">${fmtColour(t, S.fmt)}</div>
       <div class="grid" id="grid">
-        ${opts.map((c, i) => `<button class="opt-sw" data-i="${i}" style="background:${css(c)};color:${ink(c)}" aria-label="option ${i + 1}"><span class="lab">${S.fmt === 'hex' ? toHex(c) : c.join(',')}</span></button>`).join('')}
+        ${opts.map((c, i) => `<button class="opt-sw" data-i="${i}" style="background:${css(c)};color:${ink(c)}" aria-label="option ${i + 1}"></button>`).join('')}
       </div>
       <div id="reveal-slot" hidden></div>
       <button class="big" id="go" hidden>next →</button>`;
@@ -664,16 +728,19 @@
 
   function pick(t, opts, i) {
     S.locked = true;
+    S.lockedAt = performance.now();
     const g = opts[i];
     const right = g === t;
     const d = dE(t, g);
     const s = right ? 100 : 0;
     S.rounds.push({ t, g, s });
+    saveProgress();
 
     const grid = $('#grid');
     grid.classList.add('done');
     [...grid.children].forEach((b, j) => {
       b.disabled = true;
+      b.insertAdjacentHTML('afterbegin', `<span class="lab">${S.fmt === 'hex' ? toHex(opts[j]) : opts[j].join(',')}</span>`);
       if (opts[j] === t) { b.classList.add('right'); b.insertAdjacentHTML('beforeend', '<span class="mark">✓</span>'); }
       if (j === i) { b.classList.add('picked'); if (!right) b.insertAdjacentHTML('beforeend', '<span class="mark">✗</span>'); }
     });
@@ -694,12 +761,15 @@
   const pickWin = () => ['nice eye', 'easy', 'calibrated', 'clean', 'yep'][Math.floor(Math.random() * 5)];
 
   function advance() {
+    // a double-tap / double-Enter on "guess" shouldn't skip straight past the reveal
+    if (performance.now() - S.lockedAt < 450) return;
     S.round++;
     nextRound();
   }
 
   document.addEventListener('keydown', (e) => {
     if ($('#game').hidden) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (S.mode === 'pick' && !S.locked && /^[1-6]$/.test(e.key)) {
       const i = +e.key - 1; pick(S.cur.t, S.cur.opts, i);
     } else if (S.mode === 'pick' && S.locked && e.key === 'Enter' && document.activeElement !== $('#go')) {
@@ -716,13 +786,14 @@
     const total = S.rounds.reduce((a, r) => a + r.s, 0);
     const rounds = S.rounds.map((r) => ({ t: r.t, g: r.g, s: r.s }));
     if (S.daily) {
-      store.data.daily[S.key] = { total, rounds, day: dayNum() };
+      store.data.daily[S.key] = { total, rounds, day: S.day };
+      delete store.data.prog;
     } else {
       const k = comboKey();
       if (store.data.best[k] == null || total > store.data.best[k]) store.data.best[k] = total;
     }
     store.save();
-    showResults(rounds, S.daily, S.mode, S.fmt, dayNum());
+    showResults(rounds, S.daily, S.mode, S.fmt, S.day);
   }
 
   function totalQuip(t) {
@@ -774,7 +845,11 @@
   $('#btn-again').addEventListener('click', () => startGame(false));
   $('#btn-home').addEventListener('click', goHome);
 
-  function goHome() { renderHome(); show('home'); }
+  function goHome() {
+    renderHome();
+    if (history.state && history.state.hex) history.back(); // popstate shows home
+    else showHome();
+  }
 
   renderHome();
 
