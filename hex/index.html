@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>#HEX? — guess the colour</title>
+<meta name="description" content="A tiny colour guessing game. Guess hex codes and rgb values by eye.">
+<meta name="theme-color" content="#0e0e10">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230e0e10'/><rect x='6' y='6' width='9' height='9' rx='2' fill='%23ff5c5c'/><rect x='17' y='6' width='9' height='9' rx='2' fill='%2357e389'/><rect x='6' y='17' width='9' height='9' rx='2' fill='%235c8dff'/><rect x='17' y='17' width='9' height='9' rx='2' fill='%23f2f2f2'/></svg>">
+<style>
+  :root {
+    --bg: #0e0e10;
+    --fg: #ececec;
+    --dim: #7a7a80;
+    --line: #26262b;
+    --panel: #16161a;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    --size: min(82vw, 360px);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--mono);
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  main {
+    min-height: 100%;
+    display: flex;
+    justify-content: center;
+    padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  }
+  .screen {
+    width: var(--size);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+    animation: in .25s ease-out;
+  }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    padding: 0;
+  }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+
+  /* ---------- home ---------- */
+  #home { justify-content: center; min-height: calc(100vh - 48px); min-height: calc(100dvh - 48px); }
+  h1 {
+    margin: 0;
+    font-size: clamp(56px, 18vw, 84px);
+    letter-spacing: -0.04em;
+    line-height: 1;
+    font-weight: 700;
+  }
+  #hash { cursor: pointer; transition: color .35s; user-select: none; }
+  .sub { margin: -6px 0 10px; color: var(--dim); line-height: 1.5; }
+  .opt { display: flex; flex-direction: column; gap: 8px; }
+  .lbl { color: var(--dim); font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
+  .seg {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 4px;
+    gap: 4px;
+  }
+  .seg button {
+    padding: 10px 8px;
+    border-radius: 8px;
+    color: var(--dim);
+    transition: background .15s, color .15s;
+  }
+  .seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+  .seg button:not([aria-pressed="true"]):hover { color: var(--fg); }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .big {
+    padding: 15px 12px;
+    border-radius: 12px;
+    background: var(--fg);
+    color: var(--bg);
+    font-weight: 700;
+    transition: transform .08s, opacity .15s;
+  }
+  .big:active { transform: scale(.98); }
+  .big:disabled { opacity: .3; cursor: default; }
+  .big.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+  .meta { margin: 0; color: var(--dim); font-size: 13px; min-height: 1.4em; }
+  .tip {
+    margin: 8px 0 0;
+    color: var(--dim);
+    font-size: 12px;
+    line-height: 1.6;
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+  }
+  .tip b { color: var(--fg); font-weight: 400; }
+  .r { color: #ff6b6b; } .g { color: #5ee08f; } .b { color: #6b9bff; }
+
+  /* ---------- game ---------- */
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 32px; }
+  .bar button { color: var(--dim); font-size: 18px; width: 32px; text-align: left; }
+  .bar button:hover { color: var(--fg); }
+  .dots { display: flex; gap: 7px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); transition: background .3s; }
+  .dot.now { background: var(--dim); }
+  #live { min-width: 32px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+
+  .prompt { color: var(--dim); text-align: center; margin: 4px 0 -4px; }
+  .swatch {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.06) inset;
+  }
+  .half {
+    position: absolute; top: 0; right: 0; bottom: 0;
+    width: 0;
+    transition: width .55s cubic-bezier(.2,.8,.2,1);
+  }
+  .swatch.split .half { width: 50%; }
+  .tag {
+    position: absolute; bottom: 12px;
+    font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+    opacity: 0; transition: opacity .3s .3s;
+  }
+  .tag.l { left: 14px; } .tag.rt { right: 14px; }
+  .swatch.split .tag { opacity: .85; }
+
+  .hexin, .rgbin { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .hexin {
+    border: 1px solid var(--line); border-radius: 12px; padding: 6px 14px;
+    font-size: 30px;
+  }
+  .hexin:focus-within, .rgbin label:focus-within { border-color: var(--dim); }
+  .hexin span { color: var(--dim); }
+  .hexin { gap: 2px; }
+  input {
+    font: inherit; color: var(--fg); background: transparent; border: 0; outline: none;
+    min-width: 0;
+  }
+  #hx { width: 6.4ch; letter-spacing: .08em; text-transform: uppercase; }
+  #hx::placeholder { color: var(--line); }
+  .rgbin label {
+    flex: 1;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    border: 1px solid var(--line); border-radius: 12px; padding: 8px 4px 6px;
+    font-size: 12px;
+  }
+  .rgbin input { width: 100%; text-align: center; font-size: 26px; }
+  .rgbin input::placeholder { color: var(--line); }
+  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  input:disabled { opacity: .6; }
+
+  .reveal {
+    background: var(--panel);
+    border-radius: 14px;
+    padding: 14px 16px;
+    display: flex; flex-direction: column; gap: 10px;
+    animation: in .3s ease-out;
+  }
+  .pts { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .pts strong { font-size: 28px; }
+  .pts span { color: var(--dim); font-size: 13px; text-align: right; }
+  .chan { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 4px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .chan .h { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+  .chan .ok { color: var(--dim); }
+
+  .code {
+    text-align: center;
+    font-size: clamp(30px, 10vw, 44px);
+    font-weight: 700;
+    letter-spacing: .02em;
+    margin: -4px 0 4px;
+    white-space: nowrap;
+  }
+  .code.rgb { font-size: clamp(22px, 7.4vw, 32px); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .opt-sw {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: 14px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.06) inset;
+    transition: transform .12s, opacity .3s, box-shadow .2s;
+    display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 8px;
+    font-size: 10.5px;
+  }
+  .opt-sw:not(:disabled):hover { transform: scale(1.03); }
+  .opt-sw:disabled { cursor: default; }
+  .opt-sw .lab { opacity: 0; transition: opacity .3s; }
+  .grid.done .opt-sw .lab { opacity: .9; }
+  .grid.done .opt-sw { transform: scale(.9); }
+  .grid.done .opt-sw.right, .grid.done .opt-sw.picked { transform: none; }
+  .opt-sw.right { box-shadow: 0 0 0 3px var(--fg); }
+  .opt-sw .mark { position: absolute; top: 6px; right: 9px; font-size: 16px; font-weight: 700; }
+
+  /* ---------- results ---------- */
+  #results h2 { margin: 0; font-size: 14px; color: var(--dim); font-weight: 400; text-transform: uppercase; letter-spacing: .12em; }
+  .total { font-size: clamp(64px, 22vw, 96px); font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+  .total small { font-size: .3em; color: var(--dim); letter-spacing: 0; font-weight: 400; }
+  #res-quip { margin: -6px 0 0; color: var(--dim); }
+  .rounds { display: flex; flex-direction: column; gap: 8px; }
+  .rd { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+  .pair { display: flex; flex-shrink: 0; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.06); }
+  .pair i { width: 22px; height: 34px; display: block; }
+  .rd .txt { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .rd .txt span:last-child { color: var(--dim); }
+  .rd b { font-variant-numeric: tabular-nums; }
+  .link { color: var(--dim); align-self: center; padding: 6px; }
+  .link:hover { color: var(--fg); }
+  .toast { text-align: center; color: var(--dim); font-size: 12px; min-height: 1.2em; margin-top: -8px; }
+</style>
+</head>
+<body>
+<main>
+  <!-- HOME -->
+  <section id="home" class="screen">
+    <h1><span id="hash" title="click me">#</span>HEX?</h1>
+    <p class="sub">guess the colour. or the code.<br>it's hard. that's the joke.</p>
+
+    <div class="opt">
+      <span class="lbl">mode</span>
+      <div class="seg" data-key="mode">
+        <button data-v="guess">colour → code</button>
+        <button data-v="pick">code → colour</button>
+      </div>
+    </div>
+    <div class="opt">
+      <span class="lbl">format</span>
+      <div class="seg" data-key="fmt">
+        <button data-v="hex">hex</button>
+        <button data-v="rgb">rgb</button>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:6px">
+      <button id="btn-daily" class="big">daily</button>
+      <button id="btn-random" class="big ghost">random</button>
+    </div>
+    <p class="meta" id="home-meta"></p>
+
+    <p class="tip">
+      hex is just rgb in base 16: <b>#<span class="r">RR</span><span class="g">GG</span><span class="b">BB</span></b>,
+      each pair 00–FF (0–255).<br>
+      <b>#FF0000</b> is red. <b>#808080</b> is grey. good luck with the rest.
+    </p>
+  </section>
+
+  <!-- GAME -->
+  <section id="game" class="screen" hidden>
+    <header class="bar">
+      <button id="btn-quit" aria-label="back to home">←</button>
+      <div class="dots" id="dots"></div>
+      <div id="live">0</div>
+    </header>
+    <div id="stage" style="display:flex;flex-direction:column;gap:16px"></div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="results" class="screen" hidden>
+    <h2 id="res-title"></h2>
+    <div class="total"><span id="res-score">0</span><small> / 500</small></div>
+    <p id="res-quip"></p>
+    <div class="rounds" id="res-rounds"></div>
+    <div class="row">
+      <button id="btn-share" class="big">share</button>
+      <button id="btn-again" class="big ghost">play random</button>
+    </div>
+    <div class="toast" id="toast"></div>
+    <button id="btn-home" class="link">← home</button>
+  </section>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  const ROUNDS = 5;
+  const EPOCH = Date.UTC(2026, 11, 5); // daily #1
+  const LS = 'hexgame.v1';
+  const $ = (s) => document.querySelector(s);
+
+  // ---------- persistence ----------
+  const store = (() => {
+    let data;
+    try { data = JSON.parse(localStorage.getItem(LS)) || {}; } catch { data = {}; }
+    data.daily ||= {}; data.best ||= {};
+    data.mode ||= 'guess'; data.fmt ||= 'hex';
+    return {
+      data,
+      save() { try { localStorage.setItem(LS, JSON.stringify(data)); } catch {} },
+    };
+  })();
+
+  // ---------- rng ----------
+  const mulberry32 = (a) => () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const hashStr = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+
+  // ---------- colour helpers ----------
+  const hex2 = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+  const toHex = (c) => '#' + c.map(hex2).join('');
+  const toRgb = (c) => `rgb(${c.join(', ')})`;
+  const css = (c) => toHex(c);
+  const fmtColour = (c, fmt) => fmt === 'hex' ? toHex(c) : toRgb(c);
+  const lum = ([r, g, b]) => (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  const ink = (c) => lum(c) > 0.55 ? '#111' : '#fff';
+
+  function lab([r, g, b]) {
+    const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    const R = lin(r), G = lin(g), B = lin(b);
+    const f = (t) => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+    const x = f((R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047);
+    const y = f(R * 0.2126 + G * 0.7152 + B * 0.0722);
+    const z = f((R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  }
+  const dE = (a, b) => { const A = lab(a), B = lab(b); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
+  const scoreOf = (d) => Math.round(100 * Math.max(0, 1 - d / 100) ** 1.6);
+
+  // ---------- state ----------
+  const S = {
+    mode: store.data.mode, fmt: store.data.fmt,
+    daily: false, key: '', rng: Math.random,
+    round: 0, rounds: [], locked: false, cur: null,
+  };
+
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const dayNum = () => { const d = new Date(); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - EPOCH) / 864e5) + 1; };
+  const dailyKey = () => `${today()}|${S.mode}|${S.fmt}`;
+  const comboKey = () => `${S.mode}|${S.fmt}`;
+  const modeName = (m) => m === 'guess' ? 'colour → code' : 'code → colour';
+
+  // ---------- screens ----------
+  function show(id) {
+    for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- home ----------
+  function renderHome() {
+    for (const seg of document.querySelectorAll('.seg')) {
+      const k = seg.dataset.key;
+      for (const b of seg.children) b.setAttribute('aria-pressed', String(b.dataset.v === S[k]));
+    }
+    const done = store.data.daily[dailyKey()];
+    $('#btn-daily').textContent = done ? `daily ✓ ${done.total}` : `daily #${dayNum()}`;
+    const best = store.data.best[comboKey()];
+    $('#home-meta').textContent = best != null ? `best random (${modeName(S.mode)}, ${S.fmt}): ${best}` : '';
+  }
+
+  document.querySelectorAll('.seg').forEach((seg) => {
+    seg.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      S[seg.dataset.key] = b.dataset.v;
+      store.data[seg.dataset.key] = b.dataset.v; store.save();
+      renderHome();
+    });
+  });
+
+  const hash = $('#hash');
+  const spinHash = () => {
+    const c = [0, 0, 0].map(() => 60 + Math.floor(Math.random() * 196));
+    hash.style.color = css(c); hash.title = toHex(c);
+  };
+  hash.addEventListener('click', spinHash);
+  spinHash();
+
+  $('#btn-daily').addEventListener('click', () => {
+    const done = store.data.daily[dailyKey()];
+    if (done) { showResults(done.rounds, true, S.mode, S.fmt, done.day); return; }
+    startGame(true);
+  });
+  $('#btn-random').addEventListener('click', () => startGame(false));
+
+  // ---------- game ----------
+  function startGame(daily) {
+    S.daily = daily;
+    S.key = dailyKey();
+    S.rng = daily ? mulberry32(hashStr(S.key)) : mulberry32((Math.random() * 2 ** 32) >>> 0);
+    S.round = 0; S.rounds = [];
+    $('#dots').innerHTML = Array.from({ length: ROUNDS }, () => '<i class="dot"></i>').join('');
+    $('#live').textContent = '0';
+    show('game');
+    nextRound();
+  }
+
+  const rint = (n) => Math.floor(S.rng() * n);
+  const randColour = () => [rint(256), rint(256), rint(256)];
+
+  function updateBar() {
+    const dots = $('#dots').children;
+    S.rounds.forEach((r, i) => { dots[i].className = 'dot'; dots[i].style.background = css(r.t); });
+    if (S.round < ROUNDS && !S.locked) { dots[S.round].className = 'dot now'; dots[S.round].style.background = ''; }
+    $('#live').textContent = S.rounds.reduce((a, r) => a + r.s, 0);
+  }
+
+  function nextRound() {
+    if (S.round >= ROUNDS) return finish();
+    S.locked = false;
+    const t = randColour();
+    S.cur = { t };
+    if (S.mode === 'guess') renderGuess(t); else renderPick(t);
+    updateBar();
+  }
+
+  // --- colour -> code ---
+  function renderGuess(t) {
+    const input = S.fmt === 'hex'
+      ? `<div class="hexin"><span>#</span><input id="hx" maxlength="7" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="RRGGBB" aria-label="hex code"></div>`
+      : `<div class="rgbin">${['R', 'G', 'B'].map((ch, i) =>
+          `<label><span class="${'rgb'[i]}">${ch}</span><input type="number" inputmode="numeric" min="0" max="255" placeholder="0" data-i="${i}" aria-label="${ch} value"></label>`).join('')}</div>`;
+    $('#stage').innerHTML = `
+      <div class="prompt">what's this colour?</div>
+      <div class="swatch" id="sw" style="background:${css(t)}">
+        <div class="half" id="half"></div>
+        <span class="tag l" style="color:${ink(t)}">answer</span>
+        <span class="tag rt" id="tag-you">you</span>
+      </div>
+      <form id="gf" style="display:flex;flex-direction:column;gap:16px" novalidate>
+        ${input}
+        <div id="reveal-slot" hidden></div>
+        <button class="big" id="go" type="submit" disabled>guess</button>
+      </form>`;
+
+    const go = $('#go');
+    const form = $('#gf');
+    let read;
+
+    if (S.fmt === 'hex') {
+      const hx = $('#hx');
+      read = () => {
+        const v = hx.value;
+        if (v.length === 6) return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16));
+        if (v.length === 3) return [...v].map((c) => parseInt(c + c, 16));
+        return null;
+      };
+      hx.addEventListener('input', () => {
+        hx.value = hx.value.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 6);
+        go.disabled = !read();
+      });
+      focusSoon(hx);
+    } else {
+      const ins = [...document.querySelectorAll('.rgbin input')];
+      read = () => {
+        const vals = ins.map((i) => i.value.trim());
+        if (vals.some((v) => !/^\d{1,3}$/.test(v))) return null;
+        const n = vals.map(Number);
+        return n.every((x) => x <= 255) ? n : null;
+      };
+      ins.forEach((inp, i) => inp.addEventListener('input', () => {
+        inp.value = inp.value.replace(/\D/g, '').slice(0, 3);
+        if (+inp.value > 255) inp.value = '255';
+        if (inp.value.length === 3 && ins[i + 1]) ins[i + 1].focus();
+        go.disabled = !read();
+      }));
+      ins.forEach((inp, i) => inp.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && !inp.value && ins[i - 1]) { e.preventDefault(); ins[i - 1].focus(); }
+      }));
+      focusSoon(ins[0]);
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (S.locked) return advance();
+      const g = read(); if (!g) return;
+      lockGuess(t, g);
+    });
+  }
+
+  function focusSoon(el) {
+    // don't pop the keyboard over the swatch on touch devices
+    if (matchMedia('(pointer: fine)').matches) setTimeout(() => el.focus(), 30);
+  }
+
+  function lockGuess(t, g) {
+    S.locked = true;
+    const d = dE(t, g);
+    const s = scoreOf(d);
+    S.rounds.push({ t, g, s });
+    form_disable();
+
+    $('#half').style.background = css(g);
+    $('#tag-you').style.color = ink(g);
+    requestAnimationFrame(() => $('#sw').classList.add('split'));
+
+    const isHex = S.fmt === 'hex';
+    const v = (n) => isHex ? hex2(n) : String(n);
+    const rows = ['R', 'G', 'B'].map((ch, i) => {
+      const diff = g[i] - t[i];
+      const txt = Math.abs(diff) <= 4 ? '<span class="ok">✓ close</span>' : (diff > 0 ? `↑ ${diff} high` : `↓ ${-diff} low`);
+      return `<span class="${'rgb'[i]}">${ch}</span><span>${v(t[i])}</span><span>${v(g[i])}</span><span>${txt}</span>`;
+    }).join('');
+
+    const slot = $('#reveal-slot');
+    slot.hidden = false;
+    slot.innerHTML = `
+      <div class="reveal">
+        <div class="pts"><strong>+${s}</strong><span>${roundQuip(s)}<br>ΔE ${d.toFixed(1)}</span></div>
+        <div style="font-size:13px;line-height:1.6">
+          <div>answer&nbsp; <b>${fmtColour(t, S.fmt)}</b></div>
+          <div style="color:var(--dim)">you&nbsp;&nbsp;&nbsp;&nbsp; ${fmtColour(g, S.fmt)}</div>
+        </div>
+        <div class="chan">
+          <span class="h"></span><span class="h">answer</span><span class="h">you</span><span class="h"></span>
+          ${rows}
+        </div>
+      </div>`;
+    const go = $('#go');
+    go.disabled = false;
+    go.textContent = S.round + 1 >= ROUNDS ? 'see results →' : 'next →';
+    go.focus({ preventScroll: true });
+    updateBar();
+  }
+
+  function form_disable() {
+    document.querySelectorAll('#gf input').forEach((i) => { i.disabled = true; i.blur(); });
+  }
+
+  function roundQuip(s) {
+    if (s >= 100) return 'literally exact. are you ok?';
+    if (s >= 90) return 'colour wizard';
+    if (s >= 75) return 'very close';
+    if (s >= 55) return 'pretty close';
+    if (s >= 35) return 'in the neighbourhood';
+    if (s >= 15) return 'same planet at least';
+    return 'that is a whole other colour';
+  }
+
+  // --- code -> colour ---
+  function makeOptions(t, round) {
+    // distractors get closer to the answer every round
+    const minD = [34, 24, 16, 11, 7][round];
+    const spread = minD * 2.6 + 10;
+    const opts = [t];
+    let lo = minD, tries = 0;
+    while (opts.length < 6) {
+      const c = t.map((v) => Math.max(0, Math.min(255, Math.round(v + (S.rng() * 2 - 1) * spread))));
+      const dt = dE(c, t);
+      const ok = dt >= lo && dt <= lo * 2.2 && opts.every((o) => o === t || dE(o, c) >= lo * 0.6);
+      if (ok) opts.push(c);
+      if (++tries % 400 === 0) lo *= 0.85; // relax if stuck (e.g. near pure white/black)
+      if (tries > 6000) opts.push(t.map(() => rint(256)));
+    }
+    // shuffle (seeded)
+    for (let i = opts.length - 1; i > 0; i--) { const j = rint(i + 1); [opts[i], opts[j]] = [opts[j], opts[i]]; }
+    return opts;
+  }
+
+  function renderPick(t) {
+    const opts = makeOptions(t, S.round);
+    S.cur.opts = opts;
+    $('#stage').innerHTML = `
+      <div class="prompt">which one is</div>
+      <div class="code ${S.fmt}">${fmtColour(t, S.fmt)}</div>
+      <div class="grid" id="grid">
+        ${opts.map((c, i) => `<button class="opt-sw" data-i="${i}" style="background:${css(c)};color:${ink(c)}" aria-label="option ${i + 1}"><span class="lab">${S.fmt === 'hex' ? toHex(c) : c.join(',')}</span></button>`).join('')}
+      </div>
+      <div id="reveal-slot" hidden></div>
+      <button class="big" id="go" hidden>next →</button>`;
+
+    $('#grid').addEventListener('click', (e) => {
+      const b = e.target.closest('.opt-sw');
+      if (!b || S.locked) return;
+      pick(t, opts, +b.dataset.i);
+    });
+    $('#go').addEventListener('click', advance);
+  }
+
+  function pick(t, opts, i) {
+    S.locked = true;
+    const g = opts[i];
+    const right = g === t;
+    const d = dE(t, g);
+    const s = right ? 100 : 0;
+    S.rounds.push({ t, g, s });
+
+    const grid = $('#grid');
+    grid.classList.add('done');
+    [...grid.children].forEach((b, j) => {
+      b.disabled = true;
+      if (opts[j] === t) { b.classList.add('right'); b.insertAdjacentHTML('beforeend', '<span class="mark">✓</span>'); }
+      if (j === i) { b.classList.add('picked'); if (!right) b.insertAdjacentHTML('beforeend', '<span class="mark">✗</span>'); }
+    });
+
+    const slot = $('#reveal-slot');
+    slot.hidden = false;
+    slot.innerHTML = `
+      <div class="reveal">
+        <div class="pts"><strong>+${s}</strong><span>${right ? pickWin() : `nope. off by ΔE ${d.toFixed(1)}`}</span></div>
+      </div>`;
+    const go = $('#go');
+    go.hidden = false;
+    go.textContent = S.round + 1 >= ROUNDS ? 'see results →' : 'next →';
+    go.focus({ preventScroll: true });
+    updateBar();
+  }
+
+  const pickWin = () => ['nice eye', 'easy', 'calibrated', 'clean', 'yep'][Math.floor(Math.random() * 5)];
+
+  function advance() {
+    S.round++;
+    nextRound();
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if ($('#game').hidden) return;
+    if (S.mode === 'pick' && !S.locked && /^[1-6]$/.test(e.key)) {
+      const i = +e.key - 1; pick(S.cur.t, S.cur.opts, i);
+    } else if (S.mode === 'pick' && S.locked && e.key === 'Enter' && document.activeElement !== $('#go')) {
+      e.preventDefault(); advance();
+    } else if (e.key === 'Escape') {
+      goHome();
+    }
+  });
+
+  $('#btn-quit').addEventListener('click', goHome);
+
+  // ---------- results ----------
+  function finish() {
+    const total = S.rounds.reduce((a, r) => a + r.s, 0);
+    const rounds = S.rounds.map((r) => ({ t: r.t, g: r.g, s: r.s }));
+    if (S.daily) {
+      store.data.daily[S.key] = { total, rounds, day: dayNum() };
+    } else {
+      const k = comboKey();
+      if (store.data.best[k] == null || total > store.data.best[k]) store.data.best[k] = total;
+    }
+    store.save();
+    showResults(rounds, S.daily, S.mode, S.fmt, dayNum());
+  }
+
+  function totalQuip(t) {
+    if (t >= 480) return 'you are a colour picker.';
+    if (t >= 400) return 'factory-calibrated eyeballs.';
+    if (t >= 300) return 'solid. very #808080 energy.';
+    if (t >= 200) return "you've seen colours before.";
+    if (t >= 100) return 'were your eyes open?';
+    return '#000000 performance.';
+  }
+
+  const square = (s, mode) => mode === 'pick'
+    ? (s ? '🟩' : '⬛')
+    : s >= 90 ? '🟩' : s >= 70 ? '🟨' : s >= 45 ? '🟧' : s >= 20 ? '🟥' : '⬛';
+
+  let shareText = '';
+  function showResults(rounds, daily, mode, fmt, day) {
+    const total = rounds.reduce((a, r) => a + r.s, 0);
+    $('#res-title').textContent = `${daily ? `daily #${day}` : 'random'} · ${modeName(mode)} · ${fmt}`;
+    $('#res-score').textContent = total;
+    $('#res-quip').textContent = totalQuip(total);
+    $('#res-rounds').innerHTML = rounds.map((r) => `
+      <div class="rd">
+        <div class="pair"><i style="background:${css(r.t)}"></i><i style="background:${css(r.g)}"></i></div>
+        <div class="txt"><span>${fmtColour(r.t, fmt)}</span><span>you ${fmtColour(r.g, fmt)}</span></div>
+        <b>${r.s}</b>
+      </div>`).join('');
+    $('#toast').textContent = '';
+    const url = (location.origin + location.pathname).replace(/\/(index\.html)?$/, '').replace(/^https?:\/\//, '');
+    shareText = `#HEX? ${daily ? `daily #${day}` : 'random'} · ${modeName(mode)} · ${fmt}\n${rounds.map((r) => square(r.s, mode)).join('')} ${total}/500\n${url}`;
+    show('results');
+  }
+
+  $('#btn-share').addEventListener('click', async () => {
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    if (coarse && navigator.share) {
+      try { await navigator.share({ text: shareText }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try {
+      await navigator.clipboard.writeText(shareText);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = shareText; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch {}
+      ta.remove();
+    }
+    $('#toast').textContent = 'copied to clipboard';
+  });
+  $('#btn-again').addEventListener('click', () => startGame(false));
+  $('#btn-home').addEventListener('click', goHome);
+
+  function goHome() { renderHome(); show('home'); }
+
+  renderHome();
+})();
+</script>
+</body>
+</html>
