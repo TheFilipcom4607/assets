@@ -204,6 +204,7 @@
   }
   .code.rgb { font-size: clamp(22px, 7.4vw, 32px); }
   .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .grid.g4 { grid-template-columns: repeat(2, 1fr); width: 76%; margin: 0 auto; }
   .opt-sw {
     position: relative;
     aspect-ratio: 1 / 1;
@@ -687,19 +688,38 @@
   }
 
   // --- code -> colour ---
+  // Wrong options each change only 1–2 channels, by a clear step, so the answer can be
+  // reasoned out from the code ("R = G, B higher → bluish grey") instead of being a coin flip.
+  // Difficulty ramps by adding options and shrinking the step.
+  const PICK = [
+    { n: 4, step: 96 },
+    { n: 4, step: 80 },
+    { n: 6, step: 72 },
+    { n: 6, step: 60 },
+    { n: 6, step: 52 },
+  ];
   function makeOptions(t, round) {
-    // distractors get closer to the answer every round
-    const minD = [34, 24, 16, 11, 7][round];
-    const spread = minD * 2.6 + 10;
+    const { n, step } = PICK[round];
     const opts = [t];
-    let lo = minD, tries = 0;
-    while (opts.length < 6) {
-      const c = t.map((v) => Math.max(0, Math.min(255, Math.round(v + (S.rng() * 2 - 1) * spread))));
-      const dt = dE(c, t);
-      const ok = dt >= lo && dt <= lo * 2.2 && opts.every((o) => o === t || dE(o, c) >= lo * 0.6);
+    let minStep = step, minDE = 14, tries = 0;
+    const far = (a, b, need) => Math.max(...a.map((v, i) => Math.abs(v - b[i]))) >= need;
+    while (opts.length < n) {
+      const c = t.slice();
+      const chans = [0, 1, 2];
+      const k = S.rng() < 0.65 ? 1 : 2; // how many channels to change
+      for (let m = 0; m < k; m++) {
+        const ch = chans.splice(rint(chans.length), 1)[0];
+        const amt = Math.round(minStep * (1 + S.rng() * 0.4));
+        let dir = S.rng() < 0.5 ? -1 : 1;
+        // if that direction would hit 0/255 and lose most of the change, go the other way
+        if ((dir > 0 && t[ch] + amt > 255) || (dir < 0 && t[ch] - amt < 0)) dir = -dir;
+        c[ch] = Math.max(0, Math.min(255, t[ch] + dir * amt));
+      }
+      const ok = far(c, t, minStep * 0.8) && dE(c, t) >= minDE &&
+        opts.every((o) => o === t || (far(o, c, minStep * 0.5) && dE(o, c) >= minDE * 0.6));
       if (ok) opts.push(c);
-      if (++tries % 400 === 0) lo *= 0.85; // relax if stuck (e.g. near pure white/black)
-      if (tries > 6000) opts.push(t.map(() => rint(256)));
+      if (++tries % 300 === 0) { minStep *= 0.85; minDE *= 0.85; } // relax if stuck
+      if (tries > 5000) opts.push(t.map(() => rint(256)));
     }
     // shuffle (seeded)
     for (let i = opts.length - 1; i > 0; i--) { const j = rint(i + 1); [opts[i], opts[j]] = [opts[j], opts[i]]; }
@@ -712,7 +732,7 @@
     $('#stage').innerHTML = `
       <div class="prompt">which one is</div>
       <div class="code ${S.fmt}">${fmtColour(t, S.fmt)}</div>
-      <div class="grid" id="grid">
+      <div class="grid${opts.length === 4 ? ' g4' : ''}" id="grid">
         ${opts.map((c, i) => `<button class="opt-sw" data-i="${i}" style="background:${css(c)};color:${ink(c)}" aria-label="option ${i + 1}"></button>`).join('')}
       </div>
       <div id="reveal-slot" hidden></div>
@@ -770,7 +790,7 @@
   document.addEventListener('keydown', (e) => {
     if ($('#game').hidden) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (S.mode === 'pick' && !S.locked && /^[1-6]$/.test(e.key)) {
+    if (S.mode === 'pick' && !S.locked && /^[1-6]$/.test(e.key) && +e.key <= S.cur.opts.length) {
       const i = +e.key - 1; pick(S.cur.t, S.cur.opts, i);
     } else if (S.mode === 'pick' && S.locked && e.key === 'Enter' && document.activeElement !== $('#go')) {
       e.preventDefault(); advance();
