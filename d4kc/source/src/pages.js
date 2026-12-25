@@ -54,23 +54,17 @@ const FIXES = [
   ['The temperature it blinks is wrong', 'After a factory reset it assumes it’s 21 °C at that moment. Let it sit in the room for an hour, then tell it the real temperature in the settings maker, under Safety and battery.', []],
   ['I have no idea what state it’s in', 'Reset it. From off, 13 clicks, and hold the last one for about 4 seconds, until the flicker stops. If the button is no help, loosen the tailcap, hold the button, tighten the tailcap and keep holding.', [['13H', 'Factory reset, from off']], ['off', '13H']],
 ];
-let cells = [3, 9, 5];
 function renderFix() {
   $('#fix').innerHTML = `<div><h1>Fix it</h1><p class="dim" style="margin-top:8px">Find what it’s doing.</p></div>
+    <div class="card"><h2>Is it blinking numbers at you?</h2><p>Tap along and this page works out the battery, the temperature or the firmware version.</p><div><button class="go" data-act="blinks">Read the blinks</button></div></div>
     <div class="faq">${FIXES.map(([q, a, l, demo, set], i) => `<details><summary>${q}</summary><div class="a"><p>${a}</p>${l.map(([p, t]) => `<div class="fixdo"><span class="code">${p}</span>${glyph(...parse(p))}<span>${t}</span></div>`).join('')}<div class="row">${demo ? `<button class="ghost" data-fixdemo="${i}">Show me on the light</button>` : ''}${set ? `<button class="ghost" data-fixset="${i}">${set.smoothCeil ? 'Let holding go all the way to turbo' : 'Add this to the settings maker'}</button>` : ''}</div></div></details>`).join('')}</div>
-    <div class="card"><h2>What did it blink?</h2><p class="dim">Battery check blinks three numbers. A very quick blink is a zero. Then it repeats.</p><div class="dec">${cells.map((v, i) => `<span class="step"><button data-cell="${i}" data-d="-1" aria-label="Less">−</button><output style="min-width:44px;font-size:20px">${v}</output><button data-cell="${i}" data-d="1" aria-label="More">+</button></span>`).join('')}<div class="res">${readCells()}</div></div></div>
     <div class="card"><h2>The light on the USB port</h2>${PORT}</div>`;
-}
-function readCells() {
-  const v = cells[0] + cells[1] / 10 + cells[2] / 100, k = [...VOLTS].reverse().find(x => v >= +x[0] - .0001);
-  if (v > 4.25 || v < 2.5) return `<span><b>${v.toFixed(2)} V</b><br><span class="dim">doesn’t look right, count again</span></span>`;
-  return `<i style="background:${k ? LED[k[1]] : '#444'}"></i><span><b>${v.toFixed(2)} V</b>, ${k ? k[2] : 'empty'}<br><span class="dim">${k ? `the glow would be ${k[1]}` : 'charge it now'}</span></span>`;
 }
 
 // ---------- My light ----------
 function myLight() {
   $('#mylightBox').innerHTML = `<form method="dialog"><h2>My light</h2>
-    <div><h3>Firmware</h3><p class="dim" style="margin:3px 0 10px">15 clicks from off blinks it: model, then the date. It only changes the order of the glow colours. 1lumen’s review light had September.</p><div class="ctl">${[['shipped', '12 September 2026'], ['latest', '11 December 2026, the newest']].map(([v, t]) => `<button type="button" class="opt" data-dev="version" data-v="${v}" aria-pressed="${dev.version === v}">${t}</button>`).join('')}</div></div>
+    <div><h3>Firmware</h3><p class="dim" style="margin:3px 0 10px">15 clicks from off blinks it: model, then the date. It only changes the order of the glow colours. 1lumen’s review light had September.</p><div class="ctl">${[['shipped', '12 September 2026'], ['latest', '11 December 2026, the newest']].map(([v, t]) => `<button type="button" class="opt" data-dev="version" data-v="${v}" aria-pressed="${dev.version === v}">${t}</button>`).join('')}<button type="button" class="ghost" data-act="blinks">Not sure? Read the blinks</button></div></div>
     <div><h3 style="margin-bottom:10px">Body</h3><div class="ctl">${Object.entries(BODIES).map(([v, [t, c]]) => `<button type="button" class="opt" data-dev="body" data-v="${v}" aria-pressed="${dev.body === v}"><i class="sw" style="background:${c}"></i>${t}</button>`).join('')}</div></div>
     <div><h3 style="margin-bottom:10px">Light colour</h3><div class="ctl">${Object.entries(TINTS).map(([v, c]) => `<button type="button" class="opt" data-dev="tint" data-v="${v}" aria-pressed="${dev.tint == v}"><i class="sw" style="background:${c}"></i>${v} K</button>`).join('')}</div></div>
     <div><h3 style="margin-bottom:10px">Button light</h3><div class="ctl">${Object.entries(BUTTON).map(([v, c]) => `<button type="button" class="opt" data-dev="led" data-v="${v}" aria-pressed="${dev.led === v}"><i class="sw" style="background:${c}"></i>${cap(v)}</button>`).join('')}</div></div>
@@ -99,6 +93,7 @@ const ACTS = {
   again() { showCard(); runCard(); },
   remember() { now = { ...made.after }; fresh = false; savedOn = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }); want = { ...now }; keep(); inLab(makeBases); go('setup'); },
   tofresh() { fresh = true; go('setup'); },
+  blinks: openBlinks, blinksclear() { clearBlinks(); $('#tap').focus(); },
   isreset() { const [n, on] = isReset() && beforeReset || [{ ...FACTORY }, null]; beforeReset = [now, savedOn]; rebase(() => { now = n; savedOn = on; fresh = false; keep(); }); inLab(makeBases); $('[data-act=isreset]').focus(); },
 };
 const rebase = change => { const old = base(), diff = Object.keys(want).filter(k => !same(want[k], old[k])).map(k => [k, want[k]]); change(); want = { ...base(), ...Object.fromEntries(diff) }; renderSetup(); preview(); };
@@ -112,10 +107,10 @@ document.addEventListener('click', e => {
   else if (d.nudge) { const it = d.nudge === 'memMinutes' ? { v: [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120] } : GROUPS().flatMap(g => g[1]).find(i => i.id === d.nudge); let i = it.v.findIndex(v => same(v, want[d.nudge])); if (want[d.nudge] === null && it.start) i = it.v.indexOf(it.start) - 1; const v = it.v[clamp(want[d.nudge] === it.v[1] && d.d < 0 ? 0 : i + +d.d, 0, it.v.length - 1)]; change(d.nudge, v, lookOf(d.nudge)); $(`[data-nudge="${d.nudge}"][data-d="${d.d}"]`)?.focus(); }
   else if (d.undo) { for (const id of d.undo.split(',')) want[id] = base()[id]; renderSetup(); preview(); }
   else if (d.preset) { Object.assign(want, PRESETS[d.preset][2]); renderSetup(); preview('off'); }
-  else if (d.cell) { cells[d.cell] = clamp(cells[d.cell] + +d.d, 0, 9); const y = scrollY, open = $$('#fix details').map(x => x.open); renderFix(); $$('#fix details').forEach((x, i) => { x.open = open[i]; }); scrollTo(0, y); }
+  else if (d.cell) { const [g, i] = d.cell.split(','); const x = blinked[g][i]; x.v = clamp(x.v + +d.d, 0, 9); x.ask = false; quiet = true; showBlinks(); $(`[data-cell="${d.cell}"][data-d="${d.d}"]`).focus(); }
   else if (d.fixdemo) { const [m, p] = FIXES[d.fixdemo][3], ent = ENTRIES[m].find(x => x[0] === p), s = score(entryParts(ent)); draw.used = false; perform(s.notes, s.length, { from: ent[3].simple ? bases.simple : bases[m], lead: 900 }); }
   else if (d.fixset) { const set = FIXES[d.fixset][4], k = Object.keys(set)[0]; if (same(now[k], set[k])) now[k] = { memory: 'always', autolock: 5, glow: 4, smoothCeil: 130 }[k]; Object.assign(want, set); go('setup'); }
-  else if (d.dev) { const v = d.dev === 'tint' ? +d.v : d.v; dev[d.dev] = v; if (d.dev === 'version') { for (const p of [now, want]) for (const k of ['color', 'lockColor']) if (!COLORS[v].includes(p[k])) p[k] = 'red'; } keep(); myLight(); buildTorch(); draw.key = null; if (d.dev === 'version') newFirmware(); else if (tab !== 'guide') go(tab, true); }
+  else if (d.dev) { const v = d.dev === 'tint' ? +d.v : d.v; dev[d.dev] = v; if (d.dev === 'version') { for (const p of [now, want]) for (const k of ['color', 'lockColor']) if (!COLORS[v].includes(p[k])) p[k] = 'red'; } keep(); myLight(); buildTorch(); draw.key = null; if (d.dev === 'version') newFirmware(); else if (tab !== 'guide') go(tab, true); if ($('#blinkBox').open) showBlinks(); }
 });
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
@@ -141,12 +136,14 @@ document.addEventListener('input', e => {
 });
 let held = false;
 const typing = () => /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName) && document.activeElement.type !== 'checkbox' && document.activeElement.type !== 'range';
+$('#blinkBox').addEventListener('pointerdown', e => { if (e.target.closest('#tap')) blinkTap(e); });
 addEventListener('keydown', e => {
+  if (e.code === 'Space' && $('#blinkBox').open) { e.preventDefault(); if (!e.repeat) blinkTap(e); return; }
   if (e.metaKey || e.ctrlKey || e.altKey || typing() || $('dialog[open]')) return;
   if (tab === 'guide' && G) { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (!e.repeat) ACTS.go(); } else if (e.key === 'r') ACTS.again(); return; }
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && tab !== 'guide') { held = true; draw.used = true; byHand(true, e); } }
 });
-addEventListener('keyup', e => { if (e.code === 'Space' && held) { e.preventDefault(); held = false; byHand(false, e); } });
+addEventListener('keyup', e => { if (e.code === 'Space' && $('#blinkBox').open) e.preventDefault(); if (e.code === 'Space' && held) { e.preventDefault(); held = false; byHand(false, e); } });
 const pad = $('#press');
 pad.addEventListener('pointerdown', e => { if (!live || (tab === 'guide' && G)) return; e.preventDefault(); try { pad.setPointerCapture(e.pointerId); } catch {} held = true; draw.used = true; byHand(true, e); });
 for (const ev of ['pointerup', 'pointercancel']) pad.addEventListener(ev, e => { if (held) { held = false; byHand(false, e); } });

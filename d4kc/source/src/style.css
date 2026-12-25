@@ -70,6 +70,7 @@ main>section{display:grid;gap:26px}
 .entry .how .code{font-size:20px;line-height:1}
 .entry h3{display:flex;flex-wrap:wrap;gap:4px 9px;align-items:center}
 .entry p{color:var(--ink2);font-size:15px;line-height:1.4;margin-top:2px}
+.link{text-decoration:underline;font-weight:600;font-size:15px;margin-top:6px;color:var(--key)}
 .tag{font-size:12.5px;font-weight:600;font-stretch:100%;letter-spacing:0;padding:1px 8px;border-radius:99px;background:var(--sunk);color:var(--ink2)}
 .entry ol{margin:8px 0 0;padding:0 0 0 20px;font-size:14.5px;color:var(--ink2);line-height:1.45}.entry ol ::marker{font-weight:700;color:var(--ink)}
 .film{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
@@ -169,12 +170,17 @@ main>section{display:grid;gap:26px}
 .faq .a{padding:0 18px 18px;display:grid;gap:12px;justify-items:start}
 .fixdo{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;background:var(--sunk);border-radius:12px;padding:10px 12px 10px 16px}
 .fixdo .code{font-size:20px}
-.dec{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
-.dec .res{display:flex;gap:12px;align-items:center;font-size:17px}.dec .res i{width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 1px #0003}
+.tap{display:grid;place-content:center;justify-items:center;gap:3px;min-height:120px;border-radius:16px;background:var(--sunk);border:2px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none}
+.tap b{font-size:24px;font-stretch:112%}.tap span{font-size:14.5px;color:var(--ink2)}.tap.lit{background:var(--key);border-color:var(--key);color:var(--keyink)}.tap.lit span{color:inherit}
+.digits{display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:16px}.digits>span{display:flex;gap:4px}
+.dg.ask{border-color:var(--key);box-shadow:0 0 0 2px var(--key)}.askline{font-weight:600}
+.dg{display:grid;width:36px;text-align:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}.dg output{font-size:21px;font-weight:750;line-height:1.3}.dg button{height:30px;text-align:center;font-weight:600;color:var(--ink2)}.dg button:hover{background:var(--sunk)}
+.res{display:grid;gap:8px;justify-items:start}.res>span>b{font-size:19px}.volt{display:flex;gap:12px;align-items:center}.volt b{font-size:19px}.volt i{width:30px;height:30px;flex:none;border-radius:50%;box-shadow:inset 0 0 0 1px #0003}
 
 footer{max-width:1280px;margin:0 auto;padding:0 28px 48px;color:var(--ink2);font-size:14px}footer p{max-width:none}
 dialog{border:0;border-radius:20px;padding:26px 28px;background:var(--panel);color:var(--ink);width:min(560px,calc(100vw - 28px));max-height:calc(100vh - 40px)}dialog::backdrop{background:#0a1020a6}
 dialog form{display:grid;gap:18px}
+#blinkBox{margin-top:max(20px,7vh);max-height:calc(93vh - 40px)}                               /* fixed top, or the button would move away while tapping */
 
 @media (max-width:1120px){.wrap{gap:28px;grid-template-columns:310px minmax(0,1fr)}.entry{grid-template-columns:118px minmax(0,1fr) 44px}.entry .fw{grid-column:2/-1;grid-row:2}}
 @media (max-width:860px){
@@ -185,7 +191,7 @@ dialog form{display:grid;gap:18px}
   .stage{top:0;z-index:15;height:158px;min-height:0;border-radius:0}
   .status{left:14px;top:9px}.status b{font-size:17px}.status span{font-size:13px}
   .riff{bottom:4px;left:auto;right:8px;height:28px;justify-content:flex-end}.riff .g{--dot:8px;padding:6px 10px}.riff .hint{font-size:12.5px;padding:3px 10px}
-  .knobs{display:none}
+  .knobs{display:none}.dg{width:32px}.tap{min-height:100px}
   .map{aspect-ratio:360/330;margin-bottom:70px}.key{right:auto;left:4px;bottom:-66px;gap:5px}.node{font-size:13.5px;padding:8px 10px}.edge{font-size:12px}
   .entry{grid-template-columns:minmax(0,1fr) 44px;padding:14px}.entry .how{grid-column:1;display:flex;align-items:center;gap:10px}.entry .txt{grid-column:1/-1;grid-row:2}.entry .fw{grid-column:1/-1;grid-row:3}.entry .play{grid-column:2;grid-row:1}
   .set{grid-template-columns:1fr}.card{padding:18px 16px}.two{grid-template-columns:1fr}
