@@ -48,11 +48,11 @@ const FIXES = [
   ['It lights in a colour instead of white', 'Extra light colours are on, and 3 clicks changed it.', [['3C', 'Next colour, while it’s on. Repeat until it’s the main light']]],
   ['It always turns on at the same brightness', 'A brightness was saved with 10 clicks.', [['10H', 'While on: let go after the first blink, then hands off until it’s dark']], null, { memory: 'auto' }],
   ['It keeps getting dimmer by itself', 'That’s normal on high and turbo. It keeps itself from getting too hot. You can raise the heat limit in the settings maker. If the battery is low it also steps down.', [['3C', 'From off: check the battery']], ['off', '3C']],
-  ['It turns off by itself after a while', 'The sleep timer was on (5 presses, last one held). Turning the light off cancels it. If it went dim first and glows red or yellow, charge it.', [['3C', 'From off: check the battery']], ['off', '3C']],
+  ['It turns off by itself after a while', 'The sleep timer was on (5 clicks, hold the last one). Turning the light off cancels it. If it went dim first and glows red or yellow, charge it.', [['3C', 'From off: check the battery']], ['off', '3C']],
   ['It gets locked by itself', 'Auto-lock is on.', [['4C', 'Unlock and turn on']], ['lockout', '4C'], { autolock: 0 }],
   ['It glows for a few seconds after I switch it off', 'That’s the battery colour. You can shorten it or turn it off.', [], null, { glow: 0 }],
   ['The temperature it blinks is wrong', 'After a factory reset it assumes it’s 21 °C at that moment. Let it sit in the room for an hour, then tell it the real temperature in the settings maker, under Safety and battery.', []],
-  ['I have no idea what state it’s in', 'Reset it. From off, 13 presses and keep holding for about 4 seconds, until the flicker stops. If the button is no help, loosen the tailcap, hold the button, tighten the tailcap and keep holding.', [['13H', 'Factory reset, from off']], ['off', '13H']],
+  ['I have no idea what state it’s in', 'Reset it. From off, 13 clicks, and hold the last one for about 4 seconds, until the flicker stops. If the button is no help, loosen the tailcap, hold the button, tighten the tailcap and keep holding.', [['13H', 'Factory reset, from off']], ['off', '13H']],
 ];
 let cells = [3, 9, 5];
 function renderFix() {

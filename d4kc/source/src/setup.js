@@ -144,7 +144,7 @@ function rows(parts) {                                          // the same pres
   return out;
 }
 function plain() {
-  return [`Emisar D4KC, ${cards.length} steps`, '3C = 3 clicks, 3H = 3 presses with the last one held', ''].concat(cards.flatMap((c, i) => [`${i + 1}. ${c.title}`, ...rows(c.parts).map(({ p, x }) => `   ${p.k === 'number' ? '' : p.n + (p.k === 'hold' ? 'H' : 'C') + (x > 1 ? ` x${x}` : '') + ': '}${partText(p)}`), ...(c.main.eye ? [`   ${c.main.eye}`] : [])])).join('\n');
+  return [`Emisar D4KC, ${cards.length} steps`, '3C = 3 clicks. 3H = 3 clicks, hold the last one.', ''].concat(cards.flatMap((c, i) => [`${i + 1}. ${c.title}`, ...rows(c.parts).map(({ p, x }) => `   ${p.k === 'number' ? '' : p.n + (p.k === 'hold' ? 'H' : 'C') + (x > 1 ? ` x${x}` : '') + ': '}${partText(p)}`), ...(c.main.eye ? [`   ${c.main.eye}`] : [])])).join('\n');
 }
 let checkRun = 0;
 function openSequence() {
@@ -219,7 +219,7 @@ function cueAt(c, t, n, down) {
       const step = cur.blinks ? Math.floor((h - 471) / 1453) + 1 : 0;
       return setCue('hold', 'Hold', cur.blinks ? `let go right after blink ${cur.blinks}${h > 471 && step ? `, that was ${step}` : ''}` : cur.changes ? (p.names ? `let go on ${p.names[cur.changes - 1]}` : `let go after change ${cur.changes}`) : p.say);
     }
-    return setCue('', `Click ${cur.c}`, cur.hold ? '' : p.k === 'number' ? `of ${cur.n}` : p.k === 'hold' ? `of ${cur.n - 1}, then hold` : `of ${cur.n}`);
+    return setCue('', `Click ${cur.c}`, cur.hold ? 'hold this one' : p.k === 'number' ? `of ${cur.n}` : p.k === 'hold' ? `of ${cur.n}, hold the last one` : `of ${cur.n}`);
   }
   const next = c.parts[pi + 1], left = sp.next - t;
   if (p.k === 'number' && !p.v) return setCue('wait', 'Hands off', 'don’t press until it stops flickering');

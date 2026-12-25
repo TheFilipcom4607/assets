@@ -733,7 +733,7 @@ const secs = ms => { const s = Math.round(ms / 1000); return s < 60 ? `${s} s` :
 
 // ---------- press notation ----------
 const glyph = (n, hold) => { let out = '', left = n; while (left > 0) { const k = Math.min(4, left); out += '<span>' + Array.from({ length: k }, (_, i) => `<i${hold && left - i === 1 ? ' class="h"' : ''}></i>`).join('') + '</span>'; left -= k; } return `<span class="g" role="img" aria-label="${words(n, hold)}">${out}</span>`; };
-const words = (n, hold) => hold ? (n === 1 ? 'press and hold' : `${n - 1} click${n > 2 ? 's' : ''}, then hold`) : `${n} click${n > 1 ? 's' : ''}`;
+const words = (n, hold) => hold ? (n === 1 ? 'press and hold' : `${n} clicks, hold the last one`) : `${n} click${n > 1 ? 's' : ''}`;
 const parse = p => [parseInt(p), p.endsWith('H')];
 const numGlyph = v => { const { holds, clicks } = digits(v); return `<span class="g" role="img" aria-label="${numWords(v)}">${holds ? '<span>' + '<i class="h"></i>'.repeat(holds) + '</span>' : ''}${clicks ? glyph(clicks).replace(/^<span[^>]*>|<\/span>$/g, '') : ''}</span>`; };
 const numWords = v => { const { holds, clicks } = digits(v); return v ? [holds && `${holds} hold${holds > 1 ? 's' : ''}`, clicks && `${clicks} click${clicks > 1 ? 's' : ''}`].filter(Boolean).join(', then ') : 'hands off'; };
@@ -914,7 +914,7 @@ const SPOTS = {
 function mapHtml() {
   const s = phone.matches ? SPOTS.tall : SPOTS.wide, [W, H] = s.size;
   const line = EDGES.map(([a, b, p]) => { const [x1, y1] = s[a], [x2, y2] = s[b], k = phone.matches ? .5 : a === 'off' ? .46 : a === 'batt' ? .5 : .555; return { d: `M${x1} ${y1}L${x2} ${y2}`, on: a === view || b === view, x: x1 + (x2 - x1) * k, y: y1 + (y2 - y1) * k, p }; });
-  return `<div class="map"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${line.map(l => `<path d="${l.d}"${l.on ? ' class="lit"' : ''}/>`).join('')}</svg>${line.map(l => `<span class="edge" style="left:${l.x / W * 100}%;top:${l.y / H * 100}%">${l.p}</span>`).join('')}${Object.keys(MODES).map(m => `<button class="node" data-mode="${m}" ${m === view && !findText ? 'aria-current="true"' : ''} style="left:${s[m][0] / W * 100}%;top:${s[m][1] / H * 100}%">${MODES[m].name === 'Strobes and candle' ? 'Strobes, candle' : MODES[m].name}</button>`).join('')}<div class="key"><span><b class="code">3C</b>${glyph(3)} 3 clicks</span><span><b class="code">3H</b>${glyph(3, true)} 3 presses, hold the last</span></div></div>`;
+  return `<div class="map"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${line.map(l => `<path d="${l.d}"${l.on ? ' class="lit"' : ''}/>`).join('')}</svg>${line.map(l => `<span class="edge" style="left:${l.x / W * 100}%;top:${l.y / H * 100}%">${l.p}</span>`).join('')}${Object.keys(MODES).map(m => `<button class="node" data-mode="${m}" ${m === view && !findText ? 'aria-current="true"' : ''} style="left:${s[m][0] / W * 100}%;top:${s[m][1] / H * 100}%">${MODES[m].name === 'Strobes and candle' ? 'Strobes, candle' : MODES[m].name}</button>`).join('')}<div class="key"><span><b class="code">3C</b>${glyph(3)} 3 clicks</span><span><b class="code">3H</b>${glyph(3, true)} 3 clicks, hold the last one</span></div></div>`;
 }
 const entryHtml = (mode, e, i) => { const [n, h] = parse(e[0]), adv = e[3].adv && !MODES[mode].adv; return `<div class="entry" data-entry="${mode}.${i}"><div class="how"><span class="code">${e[0]}</span>${glyph(n, h)}</div><div class="txt"><h3>${e[1]}${adv ? '<span class="tag">Advanced</span>' : ''}</h3>${e[2] ? `<p>${e[2]}</p>` : ''}${e[3].menu ? `<ol>${e[3].menu.map(t => `<li>${t}</li>`).join('')}</ol>` : ''}</div><div class="fw"></div><button class="play" data-act="show" aria-label="Show me: ${e[1]}">${PLAY}</button></div>`; };
 function renderControls() {
@@ -1097,7 +1097,7 @@ function rows(parts) {                                          // the same pres
   return out;
 }
 function plain() {
-  return [`Emisar D4KC, ${cards.length} steps`, '3C = 3 clicks, 3H = 3 presses with the last one held', ''].concat(cards.flatMap((c, i) => [`${i + 1}. ${c.title}`, ...rows(c.parts).map(({ p, x }) => `   ${p.k === 'number' ? '' : p.n + (p.k === 'hold' ? 'H' : 'C') + (x > 1 ? ` x${x}` : '') + ': '}${partText(p)}`), ...(c.main.eye ? [`   ${c.main.eye}`] : [])])).join('\n');
+  return [`Emisar D4KC, ${cards.length} steps`, '3C = 3 clicks. 3H = 3 clicks, hold the last one.', ''].concat(cards.flatMap((c, i) => [`${i + 1}. ${c.title}`, ...rows(c.parts).map(({ p, x }) => `   ${p.k === 'number' ? '' : p.n + (p.k === 'hold' ? 'H' : 'C') + (x > 1 ? ` x${x}` : '') + ': '}${partText(p)}`), ...(c.main.eye ? [`   ${c.main.eye}`] : [])])).join('\n');
 }
 let checkRun = 0;
 function openSequence() {
@@ -1172,7 +1172,7 @@ function cueAt(c, t, n, down) {
       const step = cur.blinks ? Math.floor((h - 471) / 1453) + 1 : 0;
       return setCue('hold', 'Hold', cur.blinks ? `let go right after blink ${cur.blinks}${h > 471 && step ? `, that was ${step}` : ''}` : cur.changes ? (p.names ? `let go on ${p.names[cur.changes - 1]}` : `let go after change ${cur.changes}`) : p.say);
     }
-    return setCue('', `Click ${cur.c}`, cur.hold ? '' : p.k === 'number' ? `of ${cur.n}` : p.k === 'hold' ? `of ${cur.n - 1}, then hold` : `of ${cur.n}`);
+    return setCue('', `Click ${cur.c}`, cur.hold ? 'hold this one' : p.k === 'number' ? `of ${cur.n}` : p.k === 'hold' ? `of ${cur.n}, hold the last one` : `of ${cur.n}`);
   }
   const next = c.parts[pi + 1], left = sp.next - t;
   if (p.k === 'number' && !p.v) return setCue('wait', 'Hands off', 'don’t press until it stops flickering');
@@ -1242,11 +1242,11 @@ const FIXES = [
   ['It lights in a colour instead of white', 'Extra light colours are on, and 3 clicks changed it.', [['3C', 'Next colour, while it’s on. Repeat until it’s the main light']]],
   ['It always turns on at the same brightness', 'A brightness was saved with 10 clicks.', [['10H', 'While on: let go after the first blink, then hands off until it’s dark']], null, { memory: 'auto' }],
   ['It keeps getting dimmer by itself', 'That’s normal on high and turbo. It keeps itself from getting too hot. You can raise the heat limit in the settings maker. If the battery is low it also steps down.', [['3C', 'From off: check the battery']], ['off', '3C']],
-  ['It turns off by itself after a while', 'The sleep timer was on (5 presses, last one held). Turning the light off cancels it. If it went dim first and glows red or yellow, charge it.', [['3C', 'From off: check the battery']], ['off', '3C']],
+  ['It turns off by itself after a while', 'The sleep timer was on (5 clicks, hold the last one). Turning the light off cancels it. If it went dim first and glows red or yellow, charge it.', [['3C', 'From off: check the battery']], ['off', '3C']],
   ['It gets locked by itself', 'Auto-lock is on.', [['4C', 'Unlock and turn on']], ['lockout', '4C'], { autolock: 0 }],
   ['It glows for a few seconds after I switch it off', 'That’s the battery colour. You can shorten it or turn it off.', [], null, { glow: 0 }],
   ['The temperature it blinks is wrong', 'After a factory reset it assumes it’s 21 °C at that moment. Let it sit in the room for an hour, then tell it the real temperature in the settings maker, under Safety and battery.', []],
-  ['I have no idea what state it’s in', 'Reset it. From off, 13 presses and keep holding for about 4 seconds, until the flicker stops. If the button is no help, loosen the tailcap, hold the button, tighten the tailcap and keep holding.', [['13H', 'Factory reset, from off']], ['off', '13H']],
+  ['I have no idea what state it’s in', 'Reset it. From off, 13 clicks, and hold the last one for about 4 seconds, until the flicker stops. If the button is no help, loosen the tailcap, hold the button, tighten the tailcap and keep holding.', [['13H', 'Factory reset, from off']], ['off', '13H']],
 ];
 let cells = [3, 9, 5];
 function renderFix() {
