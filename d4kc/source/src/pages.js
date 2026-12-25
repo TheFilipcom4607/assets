@@ -51,7 +51,7 @@ const FIXES = [
   ['It turns off by itself after a while', 'The sleep timer was on (5 presses, last one held). Turning the light off cancels it. If it went dim first and glows red or yellow, charge it.', [['3C', 'From off: check the battery']], ['off', '3C']],
   ['It gets locked by itself', 'Auto-lock is on.', [['4C', 'Unlock and turn on']], ['lockout', '4C'], { autolock: 0 }],
   ['It glows for a few seconds after I switch it off', 'That’s the battery colour. You can shorten it or turn it off.', [], null, { glow: 0 }],
-  ['The temperature it blinks is wrong', 'After a factory reset it assumes it’s 21 °C at that moment. Let it sit in the room for an hour, then tell it the real temperature in the settings maker, under Safety.', []],
+  ['The temperature it blinks is wrong', 'After a factory reset it assumes it’s 21 °C at that moment. Let it sit in the room for an hour, then tell it the real temperature in the settings maker, under Safety and battery.', []],
   ['I have no idea what state it’s in', 'Reset it. From off, 13 presses and keep holding for about 4 seconds, until the flicker stops. If the button is no help, loosen the tailcap, hold the button, tighten the tailcap and keep holding.', [['13H', 'Factory reset, from off']], ['off', '13H']],
 ];
 let cells = [3, 9, 5];
@@ -85,6 +85,7 @@ function go(t, keepScroll) {
   if (t !== 'guide') { try { history.replaceState(null, '', '#' + t); } catch {} }
   if (!keepScroll) scrollTo(0, 0);
 }
+let beforeReset = null;                                         // so a second click takes it back
 const ACTS = {
   mylight() { myLight(); $('#mylightBox').showModal(); },
   restart() { draw.used = false; goTo('off'); if (tab === 'controls') showMode('off'); },
@@ -98,6 +99,7 @@ const ACTS = {
   again() { showCard(); runCard(); },
   remember() { now = { ...made.after }; fresh = false; savedOn = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }); want = { ...now }; keep(); inLab(makeBases); go('setup'); },
   tofresh() { fresh = true; go('setup'); },
+  isreset() { const [n, on] = isReset() && beforeReset || [{ ...FACTORY }, null]; beforeReset = [now, savedOn]; rebase(() => { now = n; savedOn = on; fresh = false; keep(); }); inLab(makeBases); $('[data-act=isreset]').focus(); },
 };
 const rebase = change => { const old = base(), diff = Object.keys(want).filter(k => !same(want[k], old[k])).map(k => [k, want[k]]); change(); want = { ...base(), ...Object.fromEntries(diff) }; renderSetup(); preview(); };
 document.addEventListener('click', e => {

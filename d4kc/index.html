@@ -121,8 +121,6 @@ main>section{display:grid;gap:26px}
 .bar input:focus-visible{outline:0}.bar input:focus-visible::-webkit-slider-thumb{outline:3px solid var(--key);outline-offset:2px}
 .ends{display:flex;justify-content:space-between;width:100%;font-size:14px;gap:12px}.ends b{font-variant-numeric:tabular-nums}
 .lbl{width:100%;font-size:14px;font-weight:600;color:var(--ink2);margin-top:4px}
-details.more>summary{cursor:pointer;font-weight:650;padding:2px 0}details.more[open]>summary{margin-bottom:18px}
-details.more .inner{display:grid;gap:18px}
 .dock{position:sticky;bottom:16px;z-index:10;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;background:var(--ink);color:var(--bg);border-radius:16px;padding:13px 14px 13px 22px;box-shadow:0 10px 30px #0a102040}
 .dock b{font-size:17px}.dock span{display:block;font-size:14px;opacity:.78}
 .go{background:var(--key);color:var(--keyink);font-weight:700;padding:12px 20px;border-radius:11px;white-space:nowrap}
@@ -338,7 +336,8 @@ const FACTORY = {
   simpleFloor: 10, simpleCeil: 110, simpleSteps: 5, simpleTurbo: 0,
 };
 
-const T = { down: 120, up: 160, settle: 900, tick: 15.625 };
+// The light gives up on a gap over 281 ms and calls 375 ms a hold, so slow clicks need long presses, not long gaps.
+const T = { down: 230, up: 160, settle: 1500, tick: 15.625 };
 const HOLD = 375;                                              // a press this long counts as a hold
 const menuHold = k => HOLD + 96 + 1453 * (k - 1) + 620;         // let go a bit after blink k
 const changeHold = n => HOLD + 1000 * (n - 1) + 480;            // let go between two changes
@@ -370,8 +369,8 @@ function score(parts) {
     }
     if (p.k === 'number') {
       const { holds, clicks } = digits(p.v);
-      for (let c = 1; c <= holds; c++) press(640, 340, { part: i, c, n: holds, hold: true, ten: true });
-      for (let c = 1; c <= clicks; c++) press(140, 230, { part: i, c, n: clicks });
+      for (let c = 1; c <= holds; c++) press(750, 550, { part: i, c, n: holds, hold: true, ten: true });
+      for (let c = 1; c <= clicks; c++) press(T.down, 370, { part: i, c, n: clicks });
     }
     const end = t;
     t += p.wait;
@@ -722,7 +721,7 @@ let saved = {};
 try { saved = JSON.parse(localStorage.d4kc || '{}'); } catch {}
 const dev = { version: 'shipped', tint: 5000, body: 'blue', led: 'white', ...saved.dev };
 let now = { ...FACTORY, ui: 'unsure', ...saved.now }, savedOn = saved.on || null;
-let want = { ...now }, fresh = false;
+let want, fresh = false;
 const keep = () => { try { localStorage.d4kc = JSON.stringify({ dev, now, on: savedOn }); } catch {} };
 
 const TINTS = { 1800: '#ff9d4a', 2700: '#ffc682', 3500: '#ffd9a8', 4200: '#ffe5c4', 5000: '#fff1dd', 5700: '#fff8f0', 6500: '#eaf2ff' };
@@ -972,6 +971,7 @@ const GROUPS = () => [
   ['Turning on', [
     { ids: ['memory', 'memLevel', 'memMinutes'], t: 'Starts at', kind: 'memory', why: want.memory !== 'auto' && dev.version === 'shipped' && want.glow ? 'September firmware: it goes back to this once the battery colour has faded, so not if you switch it straight back on.' : '' },
     { id: 'turbo', t: 'Double click while on', kind: 'opts', o: [[1, 'Turbo'], [0, 'Highest level'], [2, 'Highest, or turbo if already there']] },
+    { id: 'channels', t: '3 clicks while on also gives me', why: 'With any of these on, 3 clicks changes colour and only 6 clicks switches glide and steps.', kind: 'many', o: [['red', 2], ['yellow', 3], ['green', 4], ['cyan', 5], ['blue', 6], ['purple', 7], ['white', 8], ['any colour', 1]] },
     { id: 'moonStay', t: 'Hold from off', why: 'Always starts at the lowest level.', kind: 'opts', o: [[0, 'Climbs if I keep holding'], [1, 'Stays low until I let go']] },
   ]],
   ['Glow', [
@@ -983,24 +983,25 @@ const GROUPS = () => [
     { id: 'auxHigh', t: 'Brightness of bright looks', why: 'High, heavy breathing and blinking.', kind: 'step', v: range(0, 14), f: v => `${v + 1} of 15`, look: 'high' },
     { id: 'glow', t: 'Battery colour after switching off', kind: 'step', v: range(0, 15), f: v => v ? `${v} s` : 'Not at all' },
     { id: 'auxOn', t: 'Glow while the light is on', kind: 'opts', o: [[0, 'None'], [1, 'Button'], [2, 'Front'], [3, 'Both']] },
+    { id: 'auxFrom', t: 'Dim glow while on', why: 'If you chose any glow while the light is on.', kind: 'sel', o: upTo }, { id: 'auxBright', t: 'Bright glow while on', kind: 'sel', o: upTo },
   ]],
-  ['Safety', [
+  ['Strobes and tactical', [
+    { id: 'strobe', t: 'Click, click, hold opens', kind: 'sel', o: STROBES.map((s, i) => [i, cap(s)]) },
+    { id: 'beacon', t: 'Beacon flashes every', kind: 'step', v: range(1, 30), f: v => `${v} s` },
+    { id: 'tac1', t: 'Tactical, 1 press', kind: 'sel', o: slots() }, { id: 'tac2', t: 'Tactical, 2 presses', kind: 'sel', o: slots() }, { id: 'tac3', t: 'Tactical, 3 presses', kind: 'sel', o: slots() },
+  ]],
+  ['Safety and battery', [
     { id: 'autolock', t: 'Lock itself', why: 'So it can’t turn on in a bag.', kind: 'step', v: [0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120], f: v => v ? `after ${v} min` : 'Never' },
     { id: 'heat', t: 'Heat limit', why: 'Higher stays bright for longer and gets hotter in your hand.', kind: 'step', v: range(35, 70), f: v => `${v} °C` },
     { id: 'room', t: 'Fix its thermometer', why: 'Only if the temperature check is wrong. Leave the light in the room for an hour first.', kind: 'step', v: [null, ...range(10, 35)], f: v => v == null ? 'Leave it' : `it’s ${v} °C now`, start: 21 },
     { id: 'voltFix', t: 'Fix the battery reading', why: 'Compare it with a multimeter.', kind: 'step', v: range(-19, 20), f: volt },
-  ]],
-  ['More', [
-    { id: 'channels', t: '3 clicks while on also gives me', why: 'With any of these on, 3 clicks changes colour and only 6 clicks switches glide and steps.', kind: 'many', o: [['red', 2], ['yellow', 3], ['green', 4], ['cyan', 5], ['blue', 6], ['purple', 7], ['white', 8], ['any colour', 1]] },
-    { id: 'strobe', t: 'Click, click, hold opens', kind: 'sel', o: STROBES.map((s, i) => [i, cap(s)]) },
-    { id: 'beacon', t: 'Beacon flashes every', kind: 'step', v: range(1, 30), f: v => `${v} s` },
-    { id: 'tac1', t: 'Tactical, 1 press', kind: 'sel', o: slots() }, { id: 'tac2', t: 'Tactical, 2 presses', kind: 'sel', o: slots() }, { id: 'tac3', t: 'Tactical, 3 presses', kind: 'sel', o: slots() },
     { id: 'blinkWith', t: 'Battery check blinks with', kind: 'sel', o: CHANNELS.map((c, i) => [i, cap(c)]) },
-    { id: 'auxFrom', t: 'Dim glow while on', why: 'If you chose any glow while the light is on.', kind: 'sel', o: upTo }, { id: 'auxBright', t: 'Bright glow while on', kind: 'sel', o: upTo },
-    { ids: ['simpleFloor', 'simpleCeil'], t: 'Simple mode, lowest and highest', kind: 'bar', dots: 'simpleSteps' },
-    { id: 'simpleSteps', t: 'Simple mode, steps', kind: 'step', v: range(1, 15), f: v => `${v}` },
-    { id: 'simpleTurbo', t: 'Simple mode, double click', kind: 'opts', o: [[0, 'Highest level'], [1, 'Turbo'], [2, 'Highest, or turbo if already there']] },
-    { id: 'ui', t: 'Leave it in', why: 'Simple hides strobes, menus and turbo.', kind: 'opts', o: [['unsure', 'Whatever it ends up in'], ['advanced', 'Advanced'], ['simple', 'Simple']] },
+  ]],
+  ['Simple mode', [
+    { ids: ['simpleFloor', 'simpleCeil'], t: 'Lowest and highest', kind: 'bar', dots: 'simpleSteps' },
+    { id: 'simpleSteps', t: 'How many steps', kind: 'step', v: range(1, 15), f: v => `${v} step${v > 1 ? 's' : ''}` },
+    { id: 'simpleTurbo', t: 'Double click while on', kind: 'opts', o: [[0, 'Highest level'], [1, 'Turbo'], [2, 'Highest, or turbo if already there']] },
+    { id: 'ui', t: 'Leave the light in', why: 'Simple hides strobes, menus and turbo.', kind: 'opts', o: [['unsure', 'Whatever it ends up in'], ['advanced', 'Advanced'], ['simple', 'Simple']] },
   ]],
 ];
 const PRESETS = [
@@ -1011,7 +1012,9 @@ const PRESETS = [
   ['Full send', 'Glides all the way to turbo. Heat limit up to 60 °C.', { smoothCeil: 150, heat: 60, turbo: 1, style: 0 }],
 ];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const base = () => fresh ? { ...FACTORY, ui: 'unsure' } : now;
+const isReset = () => !fresh && same(now, FACTORY);            // straight after a reset nobody chose Simple, so don't end in it
+const base = () => fresh || isReset() ? { ...FACTORY, ui: 'unsure' } : now;
+want = { ...base() };
 const label = (it, id, v) => { const t = String(named(it, id, v)); return /^\d|°/.test(t) ? t : t[0].toLowerCase() + t.slice(1); };
 const named = (it, id, v) => it.kind === 'opts' || it.kind === 'sel' ? (it.o.find(o => o[0] === v) || [0, v])[1] : it.kind === 'step' ? it.f(v) : it.kind === 'many' ? (v.length > 1 ? it.o.filter(o => v.includes(o[1])).map(o => o[0]).join(', ') : 'nothing') : id === 'memory' ? { auto: 'the last brightness', always: 'a saved brightness', timer: 'a saved brightness after a while' }[v] : id === 'memMinutes' ? `${v} min` : `level ${v}`;
 const btn = (id, v, text, on, extra = '') => `<button class="opt" data-set="${id}" data-v='${JSON.stringify(v)}' aria-pressed="${on}">${extra}${text}</button>`;
@@ -1049,19 +1052,18 @@ function makePlan() {
 const total = () => cards.reduce((a, c) => a + c.score.length, 0), pressCount = () => cards.reduce((a, c) => a + c.score.notes.length, 0);
 
 function renderSetup() {
-  const from = base(), open = $$('#setup details[open]').map(d => d.dataset.k);
+  const from = base();
   const row = it => { const ids = it.ids || [it.id], bad = ids.filter(id => !same(want[id], from[id]) && !(it.kind === 'memory' && want.memory === 'auto' && id !== 'memory') && !(it.kind === 'memory' && id === 'memMinutes' && want.memory !== 'timer'));
     return `<div class="set${bad.length ? ' changed' : ''}"><div><h3>${it.t}</h3>${it.why ? `<p class="why">${it.why}</p>` : ''}${bad.length ? `<span class="was">was ${bad.map(id => label(it, id, from[id])).join(' to ')} <button data-undo="${ids.join(',')}">undo</button></span>` : ''}</div><div class="ctl">${control(it)}</div></div>`; };
-  const gs = GROUPS();
   $('#setup').innerHTML = `<div><h1>Pick what you want, get the presses</h1><p class="dim" style="margin-top:8px">Change anything below. The light on this page shows your choices as you go. Then press along and your real one will match.</p></div>
     <div class="card"><h2>What your light does now</h2>
+      <div><button class="opt" data-act="isreset" aria-pressed="${isReset()}">I just factory reset it</button></div>
       ${savedOn ? `<p class="dim">Saved here on ${savedOn}, after your last sequence.</p>` : ''}
       ${fresh ? '' : `<p class="nowline">When it’s off it glows ${pickNow('pattern', looks())} in ${pickNow('color', hues())}. When I hold the button it ${pickNow('style', [[0, 'glides'], [1, 'climbs in steps']])}. It’s in ${pickNow('ui', [['unsure', 'I don’t know which'], ['advanced', 'Advanced'], ['simple', 'Simple']])} mode.</p><p class="dim">Some presses mean “next one”, so the count depends on where you start. For Simple or Advanced: click 3 times from off. If it blinks the voltage once and stops, it’s Simple. If it keeps going, it’s Advanced.</p>`}
       <label class="check"><input type="checkbox" id="fresh" ${fresh ? 'checked' : ''}><span><b>Start with a factory reset</b><br><span class="dim">Best if you’ve changed things and don’t remember what. Everything you don’t pick below goes back to standard.</span></span></label>
     </div>
     <div><h2 style="margin-bottom:12px">Start from an idea</h2><div class="presets">${PRESETS.map((p, i) => `<button data-preset="${i}"><b>${p[0]}</b><span>${p[1]}</span></button>`).join('')}</div></div>
-    ${gs.slice(0, 4).map(([t, l]) => `<div class="card"><h2>${t}</h2>${l.map(row).join('')}</div>`).join('')}
-    <details class="card more" data-k="more"${open.includes('more') ? ' open' : ''}><summary><h2 style="display:inline">More: extra light colours, tactical, beacon, Simple mode</h2></summary><div class="inner">${gs[4][1].map(row).join('')}</div></details>
+    ${GROUPS().map(([t, l]) => `<div class="card"><h2>${t}</h2>${l.map(row).join('')}</div>`).join('')}
     <div class="dock">${dockHtml()}</div>`;
 }
 function dockHtml() {
@@ -1112,7 +1114,7 @@ function openSequence() {
 }
 
 let at = 0, G = null, auto = false, beep = false, actx;
-const LEAD = 2400, PX = .15;
+const LEAD = 2400, PX = .18;
 async function startGuide() {
   const l = new Light(mods[dev.version]); await l.power(); await l.run(5200);
   if (!fresh) setup(l, now); await l.run(300);
@@ -1133,11 +1135,11 @@ function showCard() {
     if (n.hold && n.blinks) { for (let k = 1; k <= n.blinks; k++) marks += `<em style="left:${((c.main.id === 'beacon' && n.n === 1 ? 375 + 969 * (k - 1) : 471 + 1453 * (k - 1)) * PX).toFixed(0)}px">blink ${k}</em>`; }
     if (n.hold && n.changes) for (let k = 1; k <= n.changes; k++) marks += `<em style="left:${((375 + 1000 * (k - 1)) * PX).toFixed(0)}px">${p.names ? p.names[k - 1] : k}</em>`;
     if (n.hold && n.ten) marks = `<em style="left:${n.d * PX / 2}px">+10</em>`;
-    return `<div class="n${n.hold ? ' hold' : ''}" data-i="${i}" style="left:${n.t * PX}px;width:${n.hold ? Math.max(34, n.d * PX) : 30}px">${marks}</div>`;
+    return `<div class="n${n.hold ? ' hold' : ''}" data-i="${i}" style="left:${n.t * PX}px;width:${Math.max(34, n.d * PX)}px">${marks}</div>`;
   }).join('');
   const first = rows(c.parts).map(({ p, x }) => p.k === 'number' ? (p.v ? numWords(p.v) : 'hands off') : words(p.n, p.k === 'hold') + (x > 1 ? `, ${x} times` : '')).join(' … ');
   setCue('', 'Ready?', cap(first) + '.');
-  $('#tell').innerHTML = `${c.main.note ? `<p>${c.main.note}</p>` : ''}${c.main.eye ? `<p>${c.main.eye}</p>` : ''}<p class="dim">Hold your light, press start, and click when a dot reaches the circle. The light on this page does it with you, so yours should look the same.</p>`;
+  $('#tell').innerHTML = `${c.main.note ? `<p>${c.main.note}</p>` : ''}${c.main.eye ? `<p>${c.main.eye}</p>` : ''}<p class="dim">Hold your light and press start. When a mark reaches the circle, press, and let go when the mark ends. The light on this page does it with you, so yours should look the same.</p><p class="dim">Fell behind? Finish at your own pace, there’s a pause after each set. Just don’t let go for more than a quarter of a second between clicks, or the light thinks you’re done.</p>`;
   G = { c, phase: 'ready' }; laneAt(-LEAD); goLabel(`Start (space)`);
   later(() => { job = null; hits = []; if (c.snap) live.back(c.snap); });
 }
@@ -1174,7 +1176,7 @@ function cueAt(c, t, n, down) {
   }
   const next = c.parts[pi + 1], left = sp.next - t;
   if (p.k === 'number' && !p.v) return setCue('wait', 'Hands off', 'don’t press until it stops flickering');
-  if (next && left < 700) return setCue('', 'Ready', next.k === 'number' ? (next.v ? numWords(next.v) : 'hands off') : words(next.n, next.k === 'hold'));
+  if (next && left < 1000) return setCue('', 'Ready', next.k === 'number' ? (next.v ? numWords(next.v) : 'hands off') : words(next.n, next.k === 'hold'));
   if (next?.k === 'number' && !next.v) return setCue('wait', 'Hands off', 'let it flicker, don’t press');
   setCue('wait', 'Wait', next?.k === 'number' ? 'it starts to flicker, that means it wants a number' : p.k === 'number' ? 'it flickers for 3 seconds, then it’s saved' : p.see || '');
 }
@@ -1243,7 +1245,7 @@ const FIXES = [
   ['It turns off by itself after a while', 'The sleep timer was on (5 presses, last one held). Turning the light off cancels it. If it went dim first and glows red or yellow, charge it.', [['3C', 'From off: check the battery']], ['off', '3C']],
   ['It gets locked by itself', 'Auto-lock is on.', [['4C', 'Unlock and turn on']], ['lockout', '4C'], { autolock: 0 }],
   ['It glows for a few seconds after I switch it off', 'That’s the battery colour. You can shorten it or turn it off.', [], null, { glow: 0 }],
-  ['The temperature it blinks is wrong', 'After a factory reset it assumes it’s 21 °C at that moment. Let it sit in the room for an hour, then tell it the real temperature in the settings maker, under Safety.', []],
+  ['The temperature it blinks is wrong', 'After a factory reset it assumes it’s 21 °C at that moment. Let it sit in the room for an hour, then tell it the real temperature in the settings maker, under Safety and battery.', []],
   ['I have no idea what state it’s in', 'Reset it. From off, 13 presses and keep holding for about 4 seconds, until the flicker stops. If the button is no help, loosen the tailcap, hold the button, tighten the tailcap and keep holding.', [['13H', 'Factory reset, from off']], ['off', '13H']],
 ];
 let cells = [3, 9, 5];
@@ -1277,6 +1279,7 @@ function go(t, keepScroll) {
   if (t !== 'guide') { try { history.replaceState(null, '', '#' + t); } catch {} }
   if (!keepScroll) scrollTo(0, 0);
 }
+let beforeReset = null;                                         // so a second click takes it back
 const ACTS = {
   mylight() { myLight(); $('#mylightBox').showModal(); },
   restart() { draw.used = false; goTo('off'); if (tab === 'controls') showMode('off'); },
@@ -1290,6 +1293,7 @@ const ACTS = {
   again() { showCard(); runCard(); },
   remember() { now = { ...made.after }; fresh = false; savedOn = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }); want = { ...now }; keep(); inLab(makeBases); go('setup'); },
   tofresh() { fresh = true; go('setup'); },
+  isreset() { const [n, on] = isReset() && beforeReset || [{ ...FACTORY }, null]; beforeReset = [now, savedOn]; rebase(() => { now = n; savedOn = on; fresh = false; keep(); }); inLab(makeBases); $('[data-act=isreset]').focus(); },
 };
 const rebase = change => { const old = base(), diff = Object.keys(want).filter(k => !same(want[k], old[k])).map(k => [k, want[k]]); change(); want = { ...base(), ...Object.fromEntries(diff) }; renderSetup(); preview(); };
 document.addEventListener('click', e => {

@@ -18,6 +18,7 @@ const GROUPS = () => [
   ['Turning on', [
     { ids: ['memory', 'memLevel', 'memMinutes'], t: 'Starts at', kind: 'memory', why: want.memory !== 'auto' && dev.version === 'shipped' && want.glow ? 'September firmware: it goes back to this once the battery colour has faded, so not if you switch it straight back on.' : '' },
     { id: 'turbo', t: 'Double click while on', kind: 'opts', o: [[1, 'Turbo'], [0, 'Highest level'], [2, 'Highest, or turbo if already there']] },
+    { id: 'channels', t: '3 clicks while on also gives me', why: 'With any of these on, 3 clicks changes colour and only 6 clicks switches glide and steps.', kind: 'many', o: [['red', 2], ['yellow', 3], ['green', 4], ['cyan', 5], ['blue', 6], ['purple', 7], ['white', 8], ['any colour', 1]] },
     { id: 'moonStay', t: 'Hold from off', why: 'Always starts at the lowest level.', kind: 'opts', o: [[0, 'Climbs if I keep holding'], [1, 'Stays low until I let go']] },
   ]],
   ['Glow', [
@@ -29,24 +30,25 @@ const GROUPS = () => [
     { id: 'auxHigh', t: 'Brightness of bright looks', why: 'High, heavy breathing and blinking.', kind: 'step', v: range(0, 14), f: v => `${v + 1} of 15`, look: 'high' },
     { id: 'glow', t: 'Battery colour after switching off', kind: 'step', v: range(0, 15), f: v => v ? `${v} s` : 'Not at all' },
     { id: 'auxOn', t: 'Glow while the light is on', kind: 'opts', o: [[0, 'None'], [1, 'Button'], [2, 'Front'], [3, 'Both']] },
+    { id: 'auxFrom', t: 'Dim glow while on', why: 'If you chose any glow while the light is on.', kind: 'sel', o: upTo }, { id: 'auxBright', t: 'Bright glow while on', kind: 'sel', o: upTo },
   ]],
-  ['Safety', [
+  ['Strobes and tactical', [
+    { id: 'strobe', t: 'Click, click, hold opens', kind: 'sel', o: STROBES.map((s, i) => [i, cap(s)]) },
+    { id: 'beacon', t: 'Beacon flashes every', kind: 'step', v: range(1, 30), f: v => `${v} s` },
+    { id: 'tac1', t: 'Tactical, 1 press', kind: 'sel', o: slots() }, { id: 'tac2', t: 'Tactical, 2 presses', kind: 'sel', o: slots() }, { id: 'tac3', t: 'Tactical, 3 presses', kind: 'sel', o: slots() },
+  ]],
+  ['Safety and battery', [
     { id: 'autolock', t: 'Lock itself', why: 'So it can’t turn on in a bag.', kind: 'step', v: [0, 1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120], f: v => v ? `after ${v} min` : 'Never' },
     { id: 'heat', t: 'Heat limit', why: 'Higher stays bright for longer and gets hotter in your hand.', kind: 'step', v: range(35, 70), f: v => `${v} °C` },
     { id: 'room', t: 'Fix its thermometer', why: 'Only if the temperature check is wrong. Leave the light in the room for an hour first.', kind: 'step', v: [null, ...range(10, 35)], f: v => v == null ? 'Leave it' : `it’s ${v} °C now`, start: 21 },
     { id: 'voltFix', t: 'Fix the battery reading', why: 'Compare it with a multimeter.', kind: 'step', v: range(-19, 20), f: volt },
-  ]],
-  ['More', [
-    { id: 'channels', t: '3 clicks while on also gives me', why: 'With any of these on, 3 clicks changes colour and only 6 clicks switches glide and steps.', kind: 'many', o: [['red', 2], ['yellow', 3], ['green', 4], ['cyan', 5], ['blue', 6], ['purple', 7], ['white', 8], ['any colour', 1]] },
-    { id: 'strobe', t: 'Click, click, hold opens', kind: 'sel', o: STROBES.map((s, i) => [i, cap(s)]) },
-    { id: 'beacon', t: 'Beacon flashes every', kind: 'step', v: range(1, 30), f: v => `${v} s` },
-    { id: 'tac1', t: 'Tactical, 1 press', kind: 'sel', o: slots() }, { id: 'tac2', t: 'Tactical, 2 presses', kind: 'sel', o: slots() }, { id: 'tac3', t: 'Tactical, 3 presses', kind: 'sel', o: slots() },
     { id: 'blinkWith', t: 'Battery check blinks with', kind: 'sel', o: CHANNELS.map((c, i) => [i, cap(c)]) },
-    { id: 'auxFrom', t: 'Dim glow while on', why: 'If you chose any glow while the light is on.', kind: 'sel', o: upTo }, { id: 'auxBright', t: 'Bright glow while on', kind: 'sel', o: upTo },
-    { ids: ['simpleFloor', 'simpleCeil'], t: 'Simple mode, lowest and highest', kind: 'bar', dots: 'simpleSteps' },
-    { id: 'simpleSteps', t: 'Simple mode, steps', kind: 'step', v: range(1, 15), f: v => `${v}` },
-    { id: 'simpleTurbo', t: 'Simple mode, double click', kind: 'opts', o: [[0, 'Highest level'], [1, 'Turbo'], [2, 'Highest, or turbo if already there']] },
-    { id: 'ui', t: 'Leave it in', why: 'Simple hides strobes, menus and turbo.', kind: 'opts', o: [['unsure', 'Whatever it ends up in'], ['advanced', 'Advanced'], ['simple', 'Simple']] },
+  ]],
+  ['Simple mode', [
+    { ids: ['simpleFloor', 'simpleCeil'], t: 'Lowest and highest', kind: 'bar', dots: 'simpleSteps' },
+    { id: 'simpleSteps', t: 'How many steps', kind: 'step', v: range(1, 15), f: v => `${v} step${v > 1 ? 's' : ''}` },
+    { id: 'simpleTurbo', t: 'Double click while on', kind: 'opts', o: [[0, 'Highest level'], [1, 'Turbo'], [2, 'Highest, or turbo if already there']] },
+    { id: 'ui', t: 'Leave the light in', why: 'Simple hides strobes, menus and turbo.', kind: 'opts', o: [['unsure', 'Whatever it ends up in'], ['advanced', 'Advanced'], ['simple', 'Simple']] },
   ]],
 ];
 const PRESETS = [
@@ -57,7 +59,9 @@ const PRESETS = [
   ['Full send', 'Glides all the way to turbo. Heat limit up to 60 °C.', { smoothCeil: 150, heat: 60, turbo: 1, style: 0 }],
 ];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const base = () => fresh ? { ...FACTORY, ui: 'unsure' } : now;
+const isReset = () => !fresh && same(now, FACTORY);            // straight after a reset nobody chose Simple, so don't end in it
+const base = () => fresh || isReset() ? { ...FACTORY, ui: 'unsure' } : now;
+want = { ...base() };
 const label = (it, id, v) => { const t = String(named(it, id, v)); return /^\d|°/.test(t) ? t : t[0].toLowerCase() + t.slice(1); };
 const named = (it, id, v) => it.kind === 'opts' || it.kind === 'sel' ? (it.o.find(o => o[0] === v) || [0, v])[1] : it.kind === 'step' ? it.f(v) : it.kind === 'many' ? (v.length > 1 ? it.o.filter(o => v.includes(o[1])).map(o => o[0]).join(', ') : 'nothing') : id === 'memory' ? { auto: 'the last brightness', always: 'a saved brightness', timer: 'a saved brightness after a while' }[v] : id === 'memMinutes' ? `${v} min` : `level ${v}`;
 const btn = (id, v, text, on, extra = '') => `<button class="opt" data-set="${id}" data-v='${JSON.stringify(v)}' aria-pressed="${on}">${extra}${text}</button>`;
@@ -95,19 +99,18 @@ function makePlan() {
 const total = () => cards.reduce((a, c) => a + c.score.length, 0), pressCount = () => cards.reduce((a, c) => a + c.score.notes.length, 0);
 
 function renderSetup() {
-  const from = base(), open = $$('#setup details[open]').map(d => d.dataset.k);
+  const from = base();
   const row = it => { const ids = it.ids || [it.id], bad = ids.filter(id => !same(want[id], from[id]) && !(it.kind === 'memory' && want.memory === 'auto' && id !== 'memory') && !(it.kind === 'memory' && id === 'memMinutes' && want.memory !== 'timer'));
     return `<div class="set${bad.length ? ' changed' : ''}"><div><h3>${it.t}</h3>${it.why ? `<p class="why">${it.why}</p>` : ''}${bad.length ? `<span class="was">was ${bad.map(id => label(it, id, from[id])).join(' to ')} <button data-undo="${ids.join(',')}">undo</button></span>` : ''}</div><div class="ctl">${control(it)}</div></div>`; };
-  const gs = GROUPS();
   $('#setup').innerHTML = `<div><h1>Pick what you want, get the presses</h1><p class="dim" style="margin-top:8px">Change anything below. The light on this page shows your choices as you go. Then press along and your real one will match.</p></div>
     <div class="card"><h2>What your light does now</h2>
+      <div><button class="opt" data-act="isreset" aria-pressed="${isReset()}">I just factory reset it</button></div>
       ${savedOn ? `<p class="dim">Saved here on ${savedOn}, after your last sequence.</p>` : ''}
       ${fresh ? '' : `<p class="nowline">When it’s off it glows ${pickNow('pattern', looks())} in ${pickNow('color', hues())}. When I hold the button it ${pickNow('style', [[0, 'glides'], [1, 'climbs in steps']])}. It’s in ${pickNow('ui', [['unsure', 'I don’t know which'], ['advanced', 'Advanced'], ['simple', 'Simple']])} mode.</p><p class="dim">Some presses mean “next one”, so the count depends on where you start. For Simple or Advanced: click 3 times from off. If it blinks the voltage once and stops, it’s Simple. If it keeps going, it’s Advanced.</p>`}
       <label class="check"><input type="checkbox" id="fresh" ${fresh ? 'checked' : ''}><span><b>Start with a factory reset</b><br><span class="dim">Best if you’ve changed things and don’t remember what. Everything you don’t pick below goes back to standard.</span></span></label>
     </div>
     <div><h2 style="margin-bottom:12px">Start from an idea</h2><div class="presets">${PRESETS.map((p, i) => `<button data-preset="${i}"><b>${p[0]}</b><span>${p[1]}</span></button>`).join('')}</div></div>
-    ${gs.slice(0, 4).map(([t, l]) => `<div class="card"><h2>${t}</h2>${l.map(row).join('')}</div>`).join('')}
-    <details class="card more" data-k="more"${open.includes('more') ? ' open' : ''}><summary><h2 style="display:inline">More: extra light colours, tactical, beacon, Simple mode</h2></summary><div class="inner">${gs[4][1].map(row).join('')}</div></details>
+    ${GROUPS().map(([t, l]) => `<div class="card"><h2>${t}</h2>${l.map(row).join('')}</div>`).join('')}
     <div class="dock">${dockHtml()}</div>`;
 }
 function dockHtml() {
@@ -158,7 +161,7 @@ function openSequence() {
 }
 
 let at = 0, G = null, auto = false, beep = false, actx;
-const LEAD = 2400, PX = .15;
+const LEAD = 2400, PX = .18;
 async function startGuide() {
   const l = new Light(mods[dev.version]); await l.power(); await l.run(5200);
   if (!fresh) setup(l, now); await l.run(300);
@@ -179,11 +182,11 @@ function showCard() {
     if (n.hold && n.blinks) { for (let k = 1; k <= n.blinks; k++) marks += `<em style="left:${((c.main.id === 'beacon' && n.n === 1 ? 375 + 969 * (k - 1) : 471 + 1453 * (k - 1)) * PX).toFixed(0)}px">blink ${k}</em>`; }
     if (n.hold && n.changes) for (let k = 1; k <= n.changes; k++) marks += `<em style="left:${((375 + 1000 * (k - 1)) * PX).toFixed(0)}px">${p.names ? p.names[k - 1] : k}</em>`;
     if (n.hold && n.ten) marks = `<em style="left:${n.d * PX / 2}px">+10</em>`;
-    return `<div class="n${n.hold ? ' hold' : ''}" data-i="${i}" style="left:${n.t * PX}px;width:${n.hold ? Math.max(34, n.d * PX) : 30}px">${marks}</div>`;
+    return `<div class="n${n.hold ? ' hold' : ''}" data-i="${i}" style="left:${n.t * PX}px;width:${Math.max(34, n.d * PX)}px">${marks}</div>`;
   }).join('');
   const first = rows(c.parts).map(({ p, x }) => p.k === 'number' ? (p.v ? numWords(p.v) : 'hands off') : words(p.n, p.k === 'hold') + (x > 1 ? `, ${x} times` : '')).join(' … ');
   setCue('', 'Ready?', cap(first) + '.');
-  $('#tell').innerHTML = `${c.main.note ? `<p>${c.main.note}</p>` : ''}${c.main.eye ? `<p>${c.main.eye}</p>` : ''}<p class="dim">Hold your light, press start, and click when a dot reaches the circle. The light on this page does it with you, so yours should look the same.</p>`;
+  $('#tell').innerHTML = `${c.main.note ? `<p>${c.main.note}</p>` : ''}${c.main.eye ? `<p>${c.main.eye}</p>` : ''}<p class="dim">Hold your light and press start. When a mark reaches the circle, press, and let go when the mark ends. The light on this page does it with you, so yours should look the same.</p><p class="dim">Fell behind? Finish at your own pace, there’s a pause after each set. Just don’t let go for more than a quarter of a second between clicks, or the light thinks you’re done.</p>`;
   G = { c, phase: 'ready' }; laneAt(-LEAD); goLabel(`Start (space)`);
   later(() => { job = null; hits = []; if (c.snap) live.back(c.snap); });
 }
@@ -220,7 +223,7 @@ function cueAt(c, t, n, down) {
   }
   const next = c.parts[pi + 1], left = sp.next - t;
   if (p.k === 'number' && !p.v) return setCue('wait', 'Hands off', 'don’t press until it stops flickering');
-  if (next && left < 700) return setCue('', 'Ready', next.k === 'number' ? (next.v ? numWords(next.v) : 'hands off') : words(next.n, next.k === 'hold'));
+  if (next && left < 1000) return setCue('', 'Ready', next.k === 'number' ? (next.v ? numWords(next.v) : 'hands off') : words(next.n, next.k === 'hold'));
   if (next?.k === 'number' && !next.v) return setCue('wait', 'Hands off', 'let it flicker, don’t press');
   setCue('wait', 'Wait', next?.k === 'number' ? 'it starts to flicker, that means it wants a number' : p.k === 'number' ? 'it flickers for 3 seconds, then it’s saved' : p.see || '');
 }

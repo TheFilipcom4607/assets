@@ -21,7 +21,8 @@ const FACTORY = {
   simpleFloor: 10, simpleCeil: 110, simpleSteps: 5, simpleTurbo: 0,
 };
 
-const T = { down: 120, up: 160, settle: 900, tick: 15.625 };
+// The light gives up on a gap over 281 ms and calls 375 ms a hold, so slow clicks need long presses, not long gaps.
+const T = { down: 230, up: 160, settle: 1500, tick: 15.625 };
 const HOLD = 375;                                              // a press this long counts as a hold
 const menuHold = k => HOLD + 96 + 1453 * (k - 1) + 620;         // let go a bit after blink k
 const changeHold = n => HOLD + 1000 * (n - 1) + 480;            // let go between two changes
@@ -53,8 +54,8 @@ function score(parts) {
     }
     if (p.k === 'number') {
       const { holds, clicks } = digits(p.v);
-      for (let c = 1; c <= holds; c++) press(640, 340, { part: i, c, n: holds, hold: true, ten: true });
-      for (let c = 1; c <= clicks; c++) press(140, 230, { part: i, c, n: clicks });
+      for (let c = 1; c <= holds; c++) press(750, 550, { part: i, c, n: holds, hold: true, ten: true });
+      for (let c = 1; c <= clicks; c++) press(T.down, 370, { part: i, c, n: clicks });
     }
     const end = t;
     t += p.wait;

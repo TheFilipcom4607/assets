@@ -8,7 +8,7 @@ let saved = {};
 try { saved = JSON.parse(localStorage.d4kc || '{}'); } catch {}
 const dev = { version: 'shipped', tint: 5000, body: 'blue', led: 'white', ...saved.dev };
 let now = { ...FACTORY, ui: 'unsure', ...saved.now }, savedOn = saved.on || null;
-let want = { ...now }, fresh = false;
+let want, fresh = false;
 const keep = () => { try { localStorage.d4kc = JSON.stringify({ dev, now, on: savedOn }); } catch {} };
 
 const TINTS = { 1800: '#ff9d4a', 2700: '#ffc682', 3500: '#ffd9a8', 4200: '#ffe5c4', 5000: '#fff1dd', 5700: '#fff8f0', 6500: '#eaf2ff' };
