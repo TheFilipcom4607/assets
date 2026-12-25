@@ -1,0 +1,2875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="Standalone battery code decoder for enthusiast flashlights and everyday cells: 21700, 18650, 14500, 18350, 26800, 46950, Molicel/Samsung/LG/Sony/Reliance/EVE/Vapcell/Fenix/Olight codes, IEC 61960, CR2032, ER14505, LiPo pouches, and multi-cell packs." />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='7' width='18' height='10' rx='2'/%3E%3Cpath d='M22 10.5v3'/%3E%3Cpath d='M6 10v4'/%3E%3Cpath d='M10 10v4'/%3E%3C/svg%3E" />
+<title>Battery Code Decoder</title>
+<style>
+  :root {
+    --background: #f6f7f9;
+    --foreground: #111318;
+    --card: #ffffff;
+    --card-foreground: #111318;
+    --secondary: #eff1f5;
+    --secondary-foreground: #2b303b;
+    --muted-foreground: #646b7a;
+    --border: #e1e5ed;
+    --ring: #2563eb;
+    --primary: #2563eb;
+    --primary-foreground: #ffffff;
+    --warning: #d97706;
+    --warning-surface: #fef3c7;
+    --danger: #dc2626;
+    --danger-surface: #fee2e2;
+    --chart-1: #2563eb;
+    --chart-2: #0d9488;
+    --chart-3: #d97706;
+    --chart-4: #7c3aed;
+    --chart-5: #e11d48;
+    --chart-6: #0284c7;
+    --radius: 10px;
+    --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --background: #0d0f12;
+      --foreground: #f1f3f5;
+      --card: #14171c;
+      --card-foreground: #f1f3f5;
+      --secondary: #1d2129;
+      --secondary-foreground: #d1d6df;
+      --muted-foreground: #8b93a3;
+      --border: #272c36;
+      --ring: #3b82f6;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --warning: #f59e0b;
+      --warning-surface: rgba(245, 158, 11, 0.14);
+      --danger: #f87171;
+      --danger-surface: rgba(248, 113, 113, 0.14);
+      --chart-1: #3b82f6;
+      --chart-2: #2dd4bf;
+      --chart-3: #f59e0b;
+      --chart-4: #a78bfa;
+      --chart-5: #fb7185;
+      --chart-6: #38bdf8;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --background: #0d0f12;
+    --foreground: #f1f3f5;
+    --card: #14171c;
+    --card-foreground: #f1f3f5;
+    --secondary: #1d2129;
+    --secondary-foreground: #d1d6df;
+    --muted-foreground: #8b93a3;
+    --border: #272c36;
+    --ring: #3b82f6;
+    --primary: #3b82f6;
+    --primary-foreground: #ffffff;
+    --warning: #f59e0b;
+    --warning-surface: rgba(245, 158, 11, 0.14);
+    --danger: #f87171;
+    --danger-surface: rgba(248, 113, 113, 0.14);
+    --chart-1: #3b82f6;
+    --chart-2: #2dd4bf;
+    --chart-3: #f59e0b;
+    --chart-4: #a78bfa;
+    --chart-5: #fb7185;
+    --chart-6: #38bdf8;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 28px 20px 44px;
+  }
+
+  @media (max-width: 580px) {
+    .page {
+      padding: 18px 14px 32px;
+    }
+  }
+
+  .page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .page-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  .page-subtitle {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--muted-foreground);
+  }
+
+  .theme-btn {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: calc(var(--radius) - 2px);
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+
+  .theme-btn:hover {
+    background: var(--secondary);
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+  }
+
+  /* Input bar */
+  .search-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 6px 8px 6px 12px;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .input-row:focus-within {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 22%, transparent);
+  }
+
+  .input-icon {
+    flex: none;
+    color: var(--muted-foreground);
+    display: flex;
+    align-items: center;
+  }
+
+  .code-input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--foreground);
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 4px 0;
+    text-transform: uppercase;
+  }
+
+  .code-input::placeholder {
+    color: var(--muted-foreground);
+    font-weight: 400;
+    font-size: 13px;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .format-pill {
+    flex: none;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: calc(var(--radius) - 2px);
+    background: var(--secondary);
+    color: var(--secondary-foreground);
+    white-space: nowrap;
+  }
+
+  .clear-btn {
+    flex: none;
+    border: none;
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: calc(var(--radius) - 2px);
+    font-size: 12px;
+    font-family: var(--font-sans);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 120ms ease, color 120ms ease;
+  }
+
+  .clear-btn:hover {
+    background: var(--secondary);
+    color: var(--foreground);
+  }
+
+  .theme-btn:focus-visible,
+  .clear-btn:focus-visible,
+  .preset-chip:focus-visible,
+  .token-box:focus-visible,
+  .scale-item:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Presets */
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .presets-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted-foreground);
+    margin-right: 2px;
+  }
+
+  .preset-chip {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--foreground);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+
+  .preset-chip:hover {
+    background: var(--secondary);
+    border-color: color-mix(in srgb, var(--foreground) 25%, var(--border));
+  }
+
+  .preset-chip[aria-pressed="true"] {
+    background: var(--primary);
+    color: var(--primary-foreground);
+    border-color: var(--primary);
+  }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    color: var(--card-foreground);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+
+  .card-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted-foreground);
+    margin: 0 0 12px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* Token breakdown */
+  .tokens-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .token-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    min-width: 64px;
+    flex: 1 1 74px;
+    padding: 10px 8px 9px;
+    border-radius: calc(var(--radius) - 1px);
+    border: 1.5px solid color-mix(in srgb, var(--tok-color) 42%, var(--border));
+    background: color-mix(in srgb, var(--tok-color) 10%, transparent);
+    cursor: pointer;
+    text-align: center;
+    font-family: inherit;
+    color: inherit;
+    transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+  }
+
+  .token-box:hover,
+  .token-box.is-active {
+    border-color: var(--tok-color);
+    background: color-mix(in srgb, var(--tok-color) 18%, transparent);
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--tok-color) 18%, transparent);
+  }
+
+  .token-chars {
+    font-family: var(--font-mono);
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--tok-color);
+    letter-spacing: 0.02em;
+    word-break: break-word;
+  }
+
+  .token-chars.is-long {
+    font-size: 18px;
+    padding-top: 3px;
+  }
+
+  .token-role {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted-foreground);
+    margin-top: 5px;
+  }
+
+  .token-val {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--foreground);
+    margin-top: 2px;
+    line-height: 1.25;
+  }
+
+  .token-sep {
+    display: flex;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--muted-foreground);
+    padding: 0 1px;
+    user-select: none;
+  }
+
+  .summary-row {
+    margin-top: 12px;
+    padding-top: 11px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .summary-text {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--foreground);
+    line-height: 1.48;
+  }
+
+  .token-detail {
+    font-size: 12px;
+    color: var(--muted-foreground);
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-height: 18px;
+  }
+
+  .token-detail-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    display: inline-block;
+    transform: translateY(-0.5px);
+  }
+
+  /* Main 2-column grid */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 12px;
+    align-items: stretch;
+  }
+
+  @media (max-width: 600px) {
+    .main-grid {
+      grid-template-columns: 1fr;
+    }
+    .format-pill {
+      display: none;
+    }
+  }
+
+  /* Blueprint SVG area */
+  .blueprint-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .blueprint-stage {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 232px;
+    border-radius: calc(var(--radius) - 2px);
+    background: color-mix(in srgb, var(--secondary) 55%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--border) 90%, transparent);
+    padding: 8px;
+    overflow: hidden;
+  }
+
+  .blueprint-stage svg {
+    width: 100%;
+    height: 218px;
+    display: block;
+    overflow: visible;
+  }
+
+  .blueprint-caption {
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Spec list */
+  .spec-list {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 14px;
+    row-gap: 7px;
+    margin: 0;
+  }
+
+  .spec-list dt {
+    font-size: 12px;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    padding-top: 1px;
+  }
+
+  .spec-list dd {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--foreground);
+    text-align: right;
+  }
+
+  .spec-mono {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 12.5px;
+  }
+
+  .note-box {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: calc(var(--radius) - 2px);
+    background: color-mix(in srgb, var(--secondary) 85%, transparent);
+    border: 1px solid var(--border);
+    color: var(--secondary-foreground);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .note-box.is-warning {
+    background: var(--warning-surface);
+    color: var(--foreground);
+    border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+  }
+
+  .note-box.is-danger {
+    background: var(--danger-surface);
+    color: var(--foreground);
+    border: 1px solid color-mix(in srgb, var(--danger) 50%, transparent);
+  }
+
+  .note-box strong {
+    font-weight: 700;
+  }
+
+  /* Scale lineup */
+  .scale-scroll {
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .scale-track {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 580px;
+    padding: 6px 2px 2px;
+  }
+
+  .scale-item {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 5px 6px;
+    border: 1px solid transparent;
+    border-radius: calc(var(--radius) - 2px);
+    background: transparent;
+    color: var(--foreground);
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 120ms ease, border-color 120ms ease;
+  }
+
+  .scale-item:hover {
+    background: var(--secondary);
+  }
+
+  .scale-item.is-selected {
+    background: color-mix(in srgb, var(--chart-1) 12%, transparent);
+    border-color: color-mix(in srgb, var(--chart-1) 50%, var(--border));
+  }
+
+  .scale-cell-wrap {
+    height: 86px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .scale-name {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .scale-dims {
+    font-size: 10px;
+    color: var(--muted-foreground);
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  /* Empty / unrecognized state */
+  .empty-state {
+    text-align: center;
+    padding: 18px 12px;
+    color: var(--muted-foreground);
+    width: 100%;
+  }
+
+  .empty-state strong {
+    display: block;
+    color: var(--foreground);
+    font-size: 14px;
+    margin-bottom: 5px;
+  }
+
+  .empty-examples {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    margin-top: 10px;
+    color: var(--foreground);
+    line-height: 1.7;
+  }
+
+  /* Dim highlight state in SVG */
+  .dim-group {
+    transition: opacity 150ms ease;
+  }
+  .svg-has-focus .dim-group:not(.is-focused) {
+    opacity: 0.3;
+  }
+</style>
+</head>
+<body>
+<main class="page">
+<header class="page-header">
+  <div>
+    <h1 class="page-title">Battery Code Decoder</h1>
+    <p class="page-subtitle">Flashlight Li-ion cells, ESP32/Meshtastic LiPo pouches, RTC &amp; IoT primaries, OEM wrappers, IEC codes, and packs.</p>
+  </div>
+  <button id="themeBtn" class="theme-btn" type="button" aria-label="Toggle color theme">Theme</button>
+</header>
+
+<div class="app">
+  <!-- Input + Presets -->
+  <div class="search-wrap">
+    <div class="input-row">
+      <span class="input-icon" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="7" width="18" height="10" rx="2"></rect>
+          <path d="M22 10.5v3"></path>
+          <path d="M6 10v4"></path>
+          <path d="M10 10v4"></path>
+        </svg>
+      </span>
+      <input
+        id="codeInput"
+        class="code-input"
+        type="text"
+        value="21700"
+        spellcheck="false"
+        autocomplete="off"
+        aria-label="Battery code"
+        placeholder="21700, INR21700-RH60, P50B, 103450, IFR18650, LS14500, MS621FE, CR2032, 3S2P..."
+      />
+      <span id="formatPill" class="format-pill">5-Digit Cylindrical</span>
+      <button id="clearBtn" class="clear-btn" type="button" title="Clear input" aria-label="Clear input">✕</button>
+    </div>
+
+    <div class="presets" id="presets" role="group" aria-label="Example battery codes">
+      <span class="presets-label">Try</span>
+    </div>
+  </div>
+
+  <!-- Token Breakdown Card -->
+  <div class="card" id="breakdownCard">
+    <div class="card-title">
+      <span>Code Breakdown</span>
+      <span style="font-weight:500;text-transform:none;letter-spacing:0;">Click or hover any part</span>
+    </div>
+    <div id="tokensStrip" class="tokens-strip"></div>
+    <div id="summaryRow" class="summary-row">
+      <p id="summaryText" class="summary-text"></p>
+      <div id="tokenDetail" class="token-detail"></div>
+    </div>
+  </div>
+
+  <!-- Main 2-column: Blueprint + Specs -->
+  <div class="main-grid" id="detailGrid">
+    <div class="card blueprint-card">
+      <div class="card-title">
+        <span>True-Scale Diagram</span>
+        <span id="scaleRatioLabel" style="font-weight:500;text-transform:none;letter-spacing:0;"></span>
+      </div>
+      <div class="blueprint-stage" id="blueprintStage"></div>
+      <div class="blueprint-caption" id="blueprintCaption"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Specifications</span>
+        <span id="iecFormalBadge" class="spec-mono" style="font-size:11px;text-transform:none;letter-spacing:0;"></span>
+      </div>
+      <dl class="spec-list" id="specList"></dl>
+      <div id="noteBox"></div>
+    </div>
+  </div>
+
+  <!-- Interactive To-Scale Lineup -->
+  <div class="card">
+    <div class="card-title">
+      <span>Flashlight &amp; Cell Size Lineup (True Relative Scale)</span>
+      <span style="font-weight:500;text-transform:none;letter-spacing:0;">Click any cell to decode</span>
+    </div>
+    <div class="scale-scroll">
+      <div class="scale-track" id="scaleTrack"></div>
+    </div>
+  </div>
+</div>
+</main>
+
+<script>
+(() => {
+  const PRESETS = [
+    '21700', 'INR21700-RH60', 'P50B', '18650', '18350', '14500', '26800', '46950',
+    '103450', '603450', 'IFR18650', 'LS14500', 'MS621FE', 'CR2032', '3S2P'
+  ];
+
+  const TOK_COLORS = {
+    dim1: 'var(--chart-1)',
+    dim2: 'var(--chart-2)',
+    shape: 'var(--chart-3)',
+    chem1: 'var(--chart-4)',
+    chem2: 'var(--chart-5)',
+    extra: 'var(--chart-6)'
+  };
+
+  const VOL_AA = Math.PI * (14.5 / 2) ** 2 * 50.5;
+  const VOL_18650 = Math.PI * (18 / 2) ** 2 * 65;
+
+  // ============================================================
+  // 1. CYLINDRICAL LITHIUM CELL SIZES (Flashlight + Industrial)
+  // ============================================================
+  const KNOWN_CYL = {
+    '10180': { d: 10, h: 18, cap: '70–80 mAh', uses: 'Micro keychain lights (Lumintop Frog, GT Nano, CooYoo Quantum)' },
+    '10280': { d: 10, h: 28, cap: '150–200 mAh', uses: 'Keychain light extension tubes (Lumintop Frog/GT Nano)' },
+    '10440': {
+      d: 10, h: 44, cap: '300–350 mAh',
+      uses: 'AAA-size enthusiast lights (ReyLight Pineapple Mini, Manker E02 II)',
+      warning: '<strong>Voltage warning:</strong> Same physical size as a AAA (10.5 × 44.5 mm), but 3.7 V instead of 1.5 V — only use in lights rated for 10440.'
+    },
+    '14250': { d: 14, h: 25, cap: '300–350 mAh', uses: '1/2-AA mini lights, compact sensors' },
+    '14430': { d: 14, h: 43, cap: '650–800 mAh', uses: '4/5-AA solar lights, electric shavers, custom packs' },
+    '14500': {
+      d: 14, h: 50, cap: '800–1,500 mAh', iec: 'INR15/51',
+      uses: 'Pocket EDC lights (Emisar D3AA, Wurkkos TS10, Convoy T3/T5, Skilhunt M150)',
+      warning: '<strong>Voltage warning:</strong> Same physical size as a AA (14.5 × 50.5 mm), but 3.7 V instead of 1.5 V — never put in 1.5 V-only AA devices.'
+    },
+    '14650': { d: 14, h: 65, cap: '1,100–1,400 mAh', uses: 'Slim extended AA-diameter lights and battery packs' },
+    '16340': {
+      d: 16, h: 34, cap: '650–850 mAh', iec: 'INR17/35',
+      uses: 'Compact EDC lights (Olight Baton, Sofirn SC21, Fenix E18R) — also called RCR123A',
+      note: 'Rechargeable CR123A footprint, but runs at <strong>3.7 V</strong> (4.2 V full) vs <strong>3.0 V</strong> for disposable CR123A — verify light voltage support.'
+    },
+    '16650': { d: 16, h: 65, cap: '2,000–2,500 mAh', uses: 'Slim 2×CR123A tube lights (vintage SureFire 6P/C2, Malkoff)' },
+    '17335': { d: 17, h: 33.5, cap: '700–800 mAh', uses: '2/3A industrial cells, legacy CR123A-sized lights' },
+    '17500': { d: 17, h: 50, cap: '1,100–1,300 mAh', uses: 'Older custom flashlight tubes and legacy packs' },
+    '17670': { d: 17, h: 67, cap: '1,600–2,000 mAh', uses: 'Classic 2×CR123A SureFire host replacement (narrow bore)' },
+    '18350': {
+      d: 18, h: 35, cap: '1,100–1,600 mAh', iec: 'INR19/36',
+      uses: 'Short-tube lights (Convoy S2+ shorty, Emisar D4V2/KR4 18350, Wurkkos TS11)'
+    },
+    '18490': { d: 18, h: 49, cap: '1,200–1,500 mAh', uses: 'Unprotected mid-length tubes (similar to 18500 without button/PCB)' },
+    '18500': { d: 18, h: 50, cap: '1,500–2,100 mAh', iec: 'INR19/51', uses: 'Mid-tube lights (Emisar D4V2 18500 tube), solar lights' },
+    '18650': {
+      d: 18, h: 65, cap: '2,500–4,000 mAh', iec: 'INR19/66',
+      uses: 'Classic enthusiast lights (Zebralight SC65c, Emisar D4V2/KR4, Convoy S2+, Skilhunt H04/H300)'
+    },
+    '20700': { d: 20, h: 70, cap: '3,000–4,250 mAh', iec: 'INR21/71', uses: 'Transitional EV & power-tool cells (largely succeeded by 21700)' },
+    '21700': {
+      d: 21, h: 70, cap: '4,000–6,000 mAh', iec: 'INR22/71',
+      uses: 'Modern enthusiast lights (Emisar D4K/DA1K, Fireflies X4/X1L/E07X, Convoy S21/M21/L21, Zebralight SC700d), EVs'
+    },
+    '26350': { d: 26, h: 35, cap: '2,000 mAh', uses: 'Stubby short-tube chonkers (Emisar D4SV2 26350, Convoy M3-C shorty)' },
+    '26500': { d: 26, h: 50, cap: '3,000–4,000 mAh', uses: 'C-cell-length Li-ion lights and custom packs' },
+    '26650': { d: 26, h: 65, cap: '4,200–6,200 mAh', iec: 'INR27/66', uses: 'Chunky high-thermal-mass lights (Emisar D4SV2, Convoy L6/L7, Sofirn SP33)' },
+    '26800': { d: 26, h: 80, cap: '6,200–6,800 mAh', iec: 'INR27/81', uses: 'Enthusiast long-chonk lights (Emisar D4SV2 26800, Convoy L8/M3-C/M26D, Lumintop D3)' },
+    '32650': { d: 32, h: 65, cap: '5,000–6,000 mAh', defaultChem: 'LFP', uses: 'LiFePO₄ solar storage, backup packs, e-scooters' },
+    '32700': { d: 32, h: 70, cap: '5,500–6,500 mAh', defaultChem: 'LFP', iec: 'IFR33/71', uses: 'LiFePO₄ solar packs, DIY power stations, e-bikes' },
+    '32140': { d: 32, h: 140, cap: '15,000 mAh', defaultChem: 'LFP', longFormat: true, uses: 'Large LiFePO₄ energy storage & EV packs' },
+    '38120': { d: 38, h: 120, cap: '8,000–10,000 mAh', defaultChem: 'LFP', longFormat: true, uses: 'High-discharge Headway screw-terminal LiFePO₄ packs' },
+    '38140': { d: 38, h: 140, cap: '10,000–12,000 mAh', defaultChem: 'LFP', longFormat: true, uses: 'Large screw-terminal LiFePO₄ packs' },
+    '40152': { d: 40, h: 152, cap: '15,000 mAh', defaultChem: 'LFP', longFormat: true, uses: 'Heavy-duty Headway 40152S LiFePO₄ packs' },
+    '4680':  { d: 46, h: 80, cap: '22,000–26,000 mAh', iec: 'INR47/81', uses: 'EV structural packs (Tesla Cybertruck, Model Y), mega searchlights' },
+    '4695':  { d: 46, h: 95, cap: '30,000–32,000 mAh', iec: 'INR47/96', uses: 'Mega single-cell flashlights (Lumintop Mach 4695, GT4695), EV packs' },
+    '46110': { d: 46, h: 110, cap: '35,000–40,000 mAh', longFormat: true, uses: 'Ultra-large searchlights & stationary storage' },
+    '46120': { d: 46, h: 120, cap: '38,000–45,000 mAh', longFormat: true, uses: 'Large-format EV & energy storage modules' },
+    '66160': { d: 66, h: 160, cap: '40,000–45,000 mAh (40–45 Ah)', defaultChem: 'LTO', longFormat: true, uses: 'Yinlong LTO extreme-cold solar packs (−50 °C to +65 °C), car audio, 20,000+ cycles' }
+  };
+
+  // Known ESP32 / Meshtastic / Embedded LiPo pouch sizes
+  const KNOWN_POUCH = {
+    '301230': { cap: '80 mAh', uses: 'Ultra-tiny BLE beacons, micro wearables' },
+    '401230': { cap: '110 mAh', uses: 'Seeed XIAO micro builds, tiny BLE sensors' },
+    '402030': { cap: '200 mAh', uses: 'Seeed XIAO ESP32, miniature IoT nodes' },
+    '502030': { cap: '250 mAh', uses: 'Seeed XIAO, compact OLED ESP32 gadgets' },
+    '602030': { cap: '300 mAh', uses: 'Compact ESP32-C3 / XIAO builds' },
+    '502535': { cap: '400 mAh', uses: 'Compact Feather & wearable sensors' },
+    '802035': { cap: '500 mAh', uses: 'Adafruit Feather, small ESP32 enclosures' },
+    '503450': { cap: '1,000 mAh', uses: 'Flat ESP32 / Feather / e-paper cases' },
+    '603048': { cap: '900–1,000 mAh', uses: 'Heltec V3 & RAK WisBlock compact Meshtastic cases' },
+    '803040': { cap: '1,000 mAh', uses: 'Heltec V3 / ESP32 pocket cases, handhelds' },
+    '102540': { cap: '1,000–1,100 mAh', uses: 'Heltec V3 & Meshtastic slim pocket nodes' },
+    '603450': { cap: '1,100–1,200 mAh', uses: 'Adafruit Feather, ESP32 dev boards, handheld gadgets' },
+    '503562': { cap: '1,200 mAh', uses: 'Slim ESP32 / e-ink / Bluetooth enclosures' },
+    '903048': { cap: '1,500 mAh', uses: 'Heltec V3 / RAK Meshtastic medium cases' },
+    '103450': { cap: '2,000 mAh', uses: 'Go-to Meshtastic / Heltec V3 / Adafruit Feather battery' },
+    '103665': { cap: '3,000 mAh', uses: 'High-runtime Meshtastic / RAK4631 handheld nodes' },
+    '755060': { cap: '3,000 mAh', uses: 'Wide flat ESP32, e-paper, and handheld cases' },
+    '6050100':{ cap: '3,500–4,000 mAh', uses: 'Large flat e-ink displays, Raspberry Pi handhelds' },
+    '955465': { cap: '4,000 mAh', uses: 'Extended-runtime Meshtastic & solar IoT enclosures' },
+    '1260110':{ cap: '10,000 mAh', uses: 'Off-grid solar Meshtastic repeaters, big ESP32 nodes' }
+  };
+
+  // Industrial IoT Primary Li-SOCl2 (Saft & Tadiran)
+  const INDUSTRIAL_PRIMARY = {
+    'LS14250': { maker: 'Saft', d: 14.5, h: 25.2, iec: 'ER14250', cap: '1,200 mAh', cdr: '35 mA cont / 100 mA pulse', equiv: '1/2 AA', bob: true },
+    'LS14500': { maker: 'Saft', d: 14.5, h: 50.3, iec: 'ER14505', cap: '2,600 mAh', cdr: '50 mA cont / 250 mA pulse', equiv: 'AA', bob: true },
+    'LS17500': { maker: 'Saft', d: 17.1, h: 50.9, iec: 'ER17505', cap: '3,600 mAh', cdr: '100 mA cont / 250 mA pulse', equiv: 'A', bob: true },
+    'LS26500': { maker: 'Saft', d: 26.0, h: 50.4, iec: 'ER26500', cap: '7,700 mAh', cdr: '150 mA cont / 300 mA pulse', equiv: 'C', bob: true },
+    'LS33600': { maker: 'Saft', d: 33.4, h: 61.6, iec: 'ER34615', cap: '17,000 mAh', cdr: '250 mA cont / 400 mA pulse', equiv: 'D', bob: true },
+    'LSH14':   { maker: 'Saft', d: 26.0, h: 50.4, iec: 'ER26500', cap: '5,800 mAh', cdr: '1.3 A cont / 2.0 A pulse (spiral)', equiv: 'C (High-Power)', bob: false },
+    'LSH20':   { maker: 'Saft', d: 33.4, h: 61.6, iec: 'ER34615', cap: '13,000 mAh', cdr: '1.8 A cont / 4.0 A pulse (spiral)', equiv: 'D (High-Power)', bob: false },
+    'TL-5902': { maker: 'Tadiran', d: 14.5, h: 25.2, iec: 'ER14250', cap: '1,200 mAh', cdr: '50 mA cont / 100 mA pulse', equiv: '1/2 AA', bob: true },
+    'TL-5903': { maker: 'Tadiran', d: 14.5, h: 50.5, iec: 'ER14505', cap: '2,400 mAh', cdr: '100 mA cont / 200 mA pulse', equiv: 'AA', bob: true },
+    'TL-5104': { maker: 'Tadiran', d: 14.5, h: 50.5, iec: 'ER14505', cap: '2,100 mAh', cdr: '60 mA cont', equiv: 'AA', bob: true },
+    'TL-2150': { maker: 'Tadiran', d: 14.5, h: 25.2, iec: 'ER14250', cap: '950 mAh', cdr: '40 mA cont', equiv: '1/2 AA', bob: true },
+    'TL-5920': { maker: 'Tadiran', d: 26.2, h: 50.0, iec: 'ER26500', cap: '8,500 mAh', cdr: '230 mA cont / 400 mA pulse', equiv: 'C', bob: true },
+    'TL-5930': { maker: 'Tadiran', d: 32.9, h: 61.5, iec: 'ER34615', cap: '19,000 mAh', cdr: '230 mA cont / 500 mA pulse', equiv: 'D', bob: true }
+  };
+
+  // Seiko MS-series micro rechargeable RTC / GPS backup coin cells
+  const SEIKO_MS = {
+    'MS412FE': { d: 4.8, h: 1.2, cap: '1.0 mAh', uses: 'Ultra-miniature IoT RTC & BLE backup' },
+    'MS614SE': { d: 6.8, h: 1.4, cap: '3.4 mAh', uses: 'Compact GPS & RTC memory backup' },
+    'MS621FE': { d: 6.8, h: 2.1, cap: '5.5 mAh', uses: 'GPS hot-start backup (u-blox NEO-6M/M8N, LilyGO T-Beam), MCU RTCs' },
+    'MS621F':  { d: 6.8, h: 2.1, cap: '5.5 mAh', uses: 'GPS hot-start backup (u-blox NEO-6M/M8N, LilyGO T-Beam), MCU RTCs' },
+    'MS920SE': { d: 9.5, h: 2.1, cap: '11.0 mAh', uses: 'Longer-hold GPS almanac & embedded RTC backup' }
+  };
+
+  // Large Off-Grid / Solar Prismatic LiFePO4 & SLA UPS blocks
+  const LARGE_BLOCKS = {
+    'LF105':  { name: 'EVE LF105 (105 Ah LiFePO₄)', t: 36.7, w: 130.3, l: 200.5, v: '3.2 V nom (3.65 V max)', cap: '105 Ah (336 Wh)', chem: 'LiFePO₄ Prismatic (Aluminum can)', uses: 'Compact 12 V / 24 V DIY solar & camper packs' },
+    'LF230':  { name: 'EVE LF230 (230 Ah LiFePO₄)', t: 53.8, w: 173.9, l: 207.2, v: '3.2 V nom (3.65 V max)', cap: '230 Ah (736 Wh)', chem: 'LiFePO₄ Prismatic (Aluminum can)', uses: 'Home backup & off-grid solar storage' },
+    'LF280':  { name: 'EVE LF280K (280 Ah LiFePO₄)', t: 72.0, w: 173.7, l: 207.5, v: '3.2 V nom (3.65 V max)', cap: '280 Ah (896 Wh)', chem: 'LiFePO₄ Prismatic (6,000 cycles)', uses: 'DIY 12 V / 48 V Powerwall & off-grid solar' },
+    'LF280K': { name: 'EVE LF280K (280 Ah LiFePO₄)', t: 72.0, w: 173.7, l: 207.5, v: '3.2 V nom (3.65 V max)', cap: '280 Ah (896 Wh)', chem: 'LiFePO₄ Prismatic (6,000 cycles)', uses: 'DIY 12 V / 48 V Powerwall & off-grid solar' },
+    'LF304':  { name: 'EVE LF304 (304 Ah LiFePO₄)', t: 72.0, w: 173.5, l: 208.8, v: '3.2 V nom (3.65 V max)', cap: '304 Ah (972 Wh)', chem: 'LiFePO₄ Prismatic (4,000–6,000 cycles)', uses: 'High-capacity off-grid solar & marine banks' },
+    'MB31':   { name: 'EVE MB31 (314 Ah LiFePO₄)', t: 71.7, w: 173.7, l: 207.2, v: '3.2 V nom (3.65 V max)', cap: '314 Ah (1.0 kWh)', chem: 'LiFePO₄ Prismatic (8,000+ cycles)', uses: 'Next-gen DIY solar storage & off-grid banks' },
+    'NP7-12': { name: 'SLA 12 V 7 Ah (F1/F2)', t: 65, w: 94, l: 151, v: '12.0 V nom (13.6 V float)', cap: '7 Ah (84 Wh)', chem: 'Sealed Lead-Acid (AGM)', uses: 'Desktop UPS units, alarm panels, gate openers, ham radio' },
+    'NP9-12': { name: 'SLA 12 V 9 Ah (F2)', t: 65, w: 94, l: 151, v: '12.0 V nom (13.6 V float)', cap: '9 Ah (108 Wh)', chem: 'Sealed Lead-Acid (AGM)', uses: 'Higher-capacity desktop UPS units, backup power' },
+    'NP12-12':{ name: 'SLA 12 V 12 Ah (F2)', t: 98, w: 95, l: 151, v: '12.0 V nom (13.6 V float)', cap: '12 Ah (144 Wh)', chem: 'Sealed Lead-Acid (AGM)', uses: 'UPS arrays, solar lighting, robotics' },
+    'NP4-6':  { name: 'SLA 6 V 4.5 Ah', t: 47, w: 70, l: 101, v: '6.0 V nom (6.8 V float)', cap: '4.5 Ah (27 Wh)', chem: 'Sealed Lead-Acid (AGM)', uses: 'Emergency exit lights, kids ride-ons, lanterns' }
+  };
+
+  // ============================================================
+  // 2. VERIFIED ENTHUSIAST CELL MODEL DATABASE
+  // ============================================================
+  const CELL_MODELS = {
+    // 21700 High-Drain & Tabless
+    'P50B':  { maker: 'Molicel', size: '21700', prefix: 'INR', cap: '5,000 mAh', cdr: '60 A', ir: '~6.5 mΩ', driver: 'Top-tier FET / hotrod & multi-emitter turbo king; ultra-low sag' },
+    'P45B':  { maker: 'Molicel', size: '21700', prefix: 'INR', cap: '4,500 mAh', cdr: '45 A', ir: '~7 mΩ',   driver: 'Benchmark high-drain FET / hotrod cell; handles up to 3C fast charge' },
+    'P42A':  { maker: 'Molicel', size: '21700', prefix: 'INR', cap: '4,200 mAh', cdr: '45 A', ir: '~10 mΩ',  driver: 'Classic high-drain 21700 for FET & high-amp drivers' },
+    '50PL':  { maker: 'EVE',     size: '21700', prefix: 'INR', cap: '5,000 mAh', cdr: '50–70 A', ir: '~3.5–5 mΩ (tabless)', driver: 'Tabless high-drain beast; minimal voltage sag on extreme turbo' },
+    '40PL':  { maker: 'EVE',     size: '21700', prefix: 'INR', cap: '4,000 mAh', cdr: '70 A', ir: '~3 mΩ (tabless)', driver: 'Tabless extreme-current cell for maximum turbo output' },
+    '40P':   { maker: 'EVE',     size: '21700', prefix: 'INR', cap: '4,000 mAh', cdr: '50 A', ir: '~8 mΩ',   driver: 'Value high-drain 21700 for FET/linear hotrods' },
+    'RS50':  { maker: 'Reliance',size: '21700', prefix: 'INR', cap: '4,950 mAh', cdr: '70 A', ir: '~3–4 mΩ (tabless)', driver: 'Ultra-low-IR tabless cell; holds voltage high under extreme loads & cold' },
+    'RH60':  { maker: 'Reliance',size: '21700', prefix: 'INR', cap: '6,000 mAh', cdr: '20 A', ir: '≤7 mΩ (tabless)', driver: 'Rare 6,000 mAh + low-IR hybrid; great for high-output boost/buck & moderate FET lights' },
+    'JP40':  { maker: 'Ampace',  size: '21700', prefix: 'INR', cap: '4,000 mAh', cdr: '60 A', ir: '~2.8 mΩ (tabless)', driver: 'Tabless monster; rock-bottom internal resistance for zero-sag turbo' },
+    '45D':   { maker: 'BAK',     size: '21700', prefix: 'INR', cap: '4,500 mAh', cdr: '30–60 A', ir: '~5 mΩ', driver: 'Value high-drain cell popular in Fireflies & Emisar hotrods' },
+    '50S':   { maker: 'Samsung', size: '21700', prefix: 'INR', cap: '5,000 mAh', cdr: '25 A', ir: '~11 mΩ',  driver: 'Strong all-rounder balancing 5,000 mAh runtime with high drain' },
+    '40T':   { maker: 'Samsung', size: '21700', prefix: 'INR', cap: '4,000 mAh', cdr: '35 A', ir: '~10 mΩ',  driver: 'Classic high-drain 21700 for FET hotrods' },
+    '30T':   { maker: 'Samsung', size: '21700', prefix: 'INR', cap: '3,000 mAh', cdr: '35 A', ir: '~8 mΩ',   driver: 'Legacy ultra-high-drain cell (superseded by P45B/P50B/JP40)' },
+    // 21700 High-Capacity / Runtime
+    '50E':   { maker: 'Samsung / EVE', size: '21700', prefix: 'INR', cap: '5,000 mAh', cdr: '9.8–15 A', ir: '~18 mΩ', driver: 'Max-runtime cell for regulated buck/boost drivers (≤10 A)' },
+    '50G':   { maker: 'Samsung', size: '21700', prefix: 'INR', cap: '4,850 mAh', cdr: '9.7 A', ir: '~20 mΩ',  driver: 'High-capacity cell for low-to-medium regulated drivers' },
+    'M50LT': { maker: 'LG',      size: '21700', prefix: 'INR', cap: '5,000 mAh', cdr: '14.4 A', ir: '~18 mΩ', driver: 'High-capacity energy cell for regulated drivers' },
+    'M50T':  { maker: 'LG',      size: '21700', prefix: 'INR', cap: '5,000 mAh', cdr: '7.3 A', ir: '~22 mΩ',  driver: 'Low-drain energy cell; avoid high-amp FET lights' },
+    'M58T':  { maker: 'LG',      size: '21700', prefix: 'INR', cap: '5,600 mAh', cdr: '12.5 A', ir: '~18 mΩ', driver: 'High-capacity cell for efficient buck/boost lights' },
+    'F60':   { maker: 'Vapcell', size: '21700', prefix: 'INR', cap: '6,000 mAh', cdr: '12.5 A', ir: '~16 mΩ', driver: 'Runtime champion for regulated boost/buck drivers (<12 A); sags on FET hotrods' },
+    'F63':   { maker: 'Vapcell', size: '21700', prefix: 'INR', cap: '6,250 mAh', cdr: '12.5 A', ir: '~16 mΩ', driver: 'Ultra-high-capacity cell for regulated drivers under 12 A' },
+    'T50':   { maker: 'Vapcell', size: '21700', prefix: 'INR', cap: '5,000 mAh', cdr: '20 A', ir: '~12 mΩ',   driver: 'Balanced capacity & discharge (re-wrapped Samsung 50S class)' },
+    'CG50':  { maker: 'BAK',     size: '21700', prefix: 'INR', cap: '5,000 mAh', cdr: '10 A', ir: '~18 mΩ',   driver: 'High-capacity energy cell (N21700CG-50)' },
+    'VTC6A': { maker: 'Murata / Sony', size: '21700', prefix: 'US', cap: '4,000 mAh', cdr: '40 A', ir: '~8 mΩ', driver: 'High-drain Murata 21700' },
+
+    // 18650 High-Drain & Tabless
+    'P30B':  { maker: 'Molicel', size: '18650', prefix: 'INR', cap: '3,000 mAh', cdr: '30 A', ir: '~11 mΩ',  driver: 'Premier high-drain 18650 for multi-emitter hotrods & FET lights' },
+    'P28A':  { maker: 'Molicel', size: '18650', prefix: 'INR', cap: '2,800 mAh', cdr: '35 A', ir: '~12 mΩ',  driver: 'Proven high-drain 18650 staple for Hanklights & hotrods' },
+    'P26A':  { maker: 'Molicel', size: '18650', prefix: 'INR', cap: '2,600 mAh', cdr: '35 A', ir: '~12 mΩ',  driver: 'High-drain 18650 (predecessor to P28A/P30B)' },
+    'JP30':  { maker: 'Ampace',  size: '18650', prefix: 'INR', cap: '3,000 mAh', cdr: '36 A', ir: '~5 mΩ (tabless)', driver: 'Tabless 18650 powerhouse with ultra-low internal resistance' },
+    'RS30':  { maker: 'Reliance',size: '18650', prefix: 'INR', cap: '3,000 mAh', cdr: '35 A', ir: '~6 mΩ (tabless)', driver: 'High-drain tabless 18650 for heavy turbo output' },
+    '30Q':   { maker: 'Samsung', size: '18650', prefix: 'INR', cap: '3,000 mAh', cdr: '15 A', ir: '~15 mΩ',  driver: 'Classic flashlight all-rounder (pink wrap) for 10–15 A lights' },
+    '25R':   { maker: 'Samsung', size: '18650', prefix: 'INR', cap: '2,500 mAh', cdr: '20 A', ir: '~14 mΩ',  driver: 'Durable budget high-drain 18650 (green wrap)' },
+    '20S':   { maker: 'Samsung', size: '18650', prefix: 'INR', cap: '2,000 mAh', cdr: '30 A', ir: '~10 mΩ',  driver: 'Pure high-current 18650 for maximum burst current' },
+    'VTC6':  { maker: 'Murata / Sony', size: '18650', prefix: 'US', cap: '3,000 mAh', cdr: '15 A (30 A temp-cut)', ir: '~13 mΩ', driver: 'Beloved balanced 18650 for EDC & moderate FET lights' },
+    'VTC5A': { maker: 'Murata / Sony', size: '18650', prefix: 'US', cap: '2,600 mAh', cdr: '25 A', ir: '~11 mΩ', driver: 'High-drain classic for hotrod 18650 lights' },
+    'VTC5D': { maker: 'Murata / Sony', size: '18650', prefix: 'US', cap: '2,800 mAh', cdr: '25 A', ir: '~11 mΩ', driver: 'Upgraded VTC5A with extra capacity' },
+    'VTC4':  { maker: 'Murata / Sony', size: '18650', prefix: 'US', cap: '2,100 mAh', cdr: '30 A', ir: '~12 mΩ', driver: 'Legacy high-drain cell' },
+    'HG2':   { maker: 'LG',      size: '18650', prefix: 'INR', cap: '3,000 mAh', cdr: '20 A', ir: '~15 mΩ',  driver: 'Classic "chocobo" brown-wrap balanced high-drain 18650' },
+    'HE4':   { maker: 'LG',      size: '18650', prefix: 'INR', cap: '2,500 mAh', cdr: '20 A', ir: '~16 mΩ',  driver: 'Legacy yellow-wrap high-drain 18650' },
+    // 18650 High-Capacity / Runtime
+    'GA':    { maker: 'Sanyo / Panasonic', size: '18650', prefix: 'NCR', cap: '3,500 mAh', cdr: '10 A', ir: '~22 mΩ', driver: 'Gold-standard runtime cell (red wrap) for Zebralights & regulated EDCs' },
+    'B':     { maker: 'Panasonic', size: '18650', prefix: 'NCR', cap: '3,400 mAh', cdr: '4.9 A', ir: '~38 mΩ', driver: 'Legacy green-wrap low-drain capacity cell — avoid high-draw lights' },
+    'PF':    { maker: 'Panasonic', size: '18650', prefix: 'NCR', cap: '2,900 mAh', cdr: '10 A', ir: '~24 mΩ',  driver: 'Reliable older 10 A pack cell' },
+    'MJ1':   { maker: 'LG',      size: '18650', prefix: 'INR', cap: '3,500 mAh', cdr: '10 A', ir: '~24 mΩ',  driver: 'High-capacity cell for regulated lights ≤10 A' },
+    '35E':   { maker: 'Samsung', size: '18650', prefix: 'INR', cap: '3,500 mAh', cdr: '8 A', ir: '~28 mΩ',   driver: 'High-capacity cell for lower-draw regulated lights (≤8 A)' },
+    'M35A':  { maker: 'Molicel', size: '18650', prefix: 'INR', cap: '3,500 mAh', cdr: '10 A', ir: '~22 mΩ',  driver: 'High-capacity 18650 for regulated EDC lights & headlamps' },
+    '35V':   { maker: 'EVE',     size: '18650', prefix: 'INR', cap: '3,500 mAh', cdr: '10 A', ir: '~24 mΩ',  driver: 'Budget high-capacity 18650 for regulated lights' },
+    '30P':   { maker: 'EVE',     size: '18650', prefix: 'INR', cap: '3,000 mAh', cdr: '30 A', ir: '~12 mΩ',  driver: 'Budget high-drain 18650' },
+    'N40':   { maker: 'Vapcell', size: '18650', prefix: 'INR', cap: '4,000 mAh', cdr: '10 A', ir: '~25 mΩ',  driver: 'Ultra-high-capacity 18650 for maximum runtime under 10 A' },
+    'F38':   { maker: 'Vapcell', size: '18650', prefix: 'INR', cap: '3,800 mAh', cdr: '10 A', ir: '~25 mΩ',  driver: 'High-capacity 18650 for regulated EDC & headlamps' },
+
+    // 14500, 18350, 26650 Enthusiast Favorites
+    'H10':   { maker: 'Vapcell', size: '14500', prefix: 'INR', cap: '1,000 mAh', cdr: '10 A', ir: '~20 mΩ',  driver: 'Go-to high-drain 14500 for Emisar D3AA & Wurkkos TS10 turbo' },
+    'F12':   { maker: 'Vapcell', size: '14500', prefix: 'INR', cap: '1,250 mAh', cdr: '3 A', ir: '~45 mΩ',   driver: 'High-capacity 14500 for efficient EDC lights (Convoy T3/T5, M150)' },
+    'F15':   { maker: 'Vapcell', size: '14500', prefix: 'INR', cap: '1,500 mAh', cdr: '3 A', ir: '~50 mΩ',   driver: 'Max-capacity 14500 for runtime-focused EDC lights (≤3 A)' },
+    'M11':   { maker: 'Vapcell', size: '18350', prefix: 'INR', cap: '1,100 mAh', cdr: '10 A', ir: '~25 mΩ',  driver: 'Top high-drain 18350 for short-tube hotrods (S2+, D4V2, TS11)' },
+    'A11':   { maker: 'Vapcell', size: '18350', prefix: 'INR', cap: '1,100 mAh', cdr: '10 A', ir: '~24 mΩ',  driver: 'High-drain 18350 for compact short-tube flashlights' },
+    'F16':   { maker: 'Vapcell', size: '18350', prefix: 'INR', cap: '1,600 mAh', cdr: '3 A', ir: '~55 mΩ',   driver: 'Max-runtime 18350 for low-draw shorty lights' },
+    'T8':    { maker: 'Vapcell', size: '16340', prefix: 'INR', cap: '850 mAh',   cdr: '3 A', ir: '~55 mΩ',   driver: 'High-capacity 16340 for compact EDC lights' },
+    'K62':   { maker: 'Vapcell', size: '26650', prefix: 'INR', cap: '6,200 mAh', cdr: '15 A', ir: '~18 mΩ',  driver: 'High-capacity 26650 for D4SV2 / L6 / SP33' },
+    'G53':   { maker: 'Vapcell', size: '26650', prefix: 'INR', cap: '5,300 mAh', cdr: '20 A', ir: '~15 mΩ',  driver: 'Balanced high-drain 26650' },
+    'QB26800': { maker: 'Queen Battery', size: '26800', prefix: 'INR', cap: '6,800 mAh', cdr: '20 A', ir: '~14 mΩ', driver: 'Cult-favorite 26800 for Emisar D4SV2 & Convoy L8/M3-C' }
+  };
+
+  // ============================================================
+  // 3. CHEMISTRY & STANDARD DEFINITIONS
+  // ============================================================
+  const ANODE_61960 = {
+    I: { name: 'Lithium-ion (intercalation)', short: 'Li-ion' },
+    L: { name: 'Lithium metal / alloy anode', short: 'Li-metal' }
+  };
+
+  const CATHODE_61960 = {
+    C: { name: 'Cobalt oxide (LCO)', short: 'Cobalt (LCO)', voltage: '3.6–3.7 V nom (4.2 V max)', desc: 'High energy density; lower thermal margin, commonly used with PCM.' },
+    N: { name: 'Nickel-based (NMC / NCA)', short: 'Nickel (NMC)', voltage: '3.6–3.7 V nom (4.2 V max)', desc: 'Balanced high capacity and strong discharge current — dominant in modern flashlights & EVs.' },
+    M: { name: 'Manganese spinel (LMO)', short: 'Manganese (LMO)', voltage: '3.6–3.7 V nom (4.2 V max)', desc: 'Low internal resistance and good thermal stability for high-drain loads.' },
+    F: { name: 'Iron phosphate (LiFePO₄)', short: 'LiFePO₄ (LFP)', voltage: '3.2 V nom (3.65 V max)', desc: 'Very long cycle life (2,000+ cycles) and high thermal safety; lower voltage.' },
+    V: { name: 'Vanadium oxide', short: 'Vanadium', voltage: '3.0–3.2 V nom', desc: 'Specialty lithium-ion cathode chemistry.' }
+  };
+
+  const SHAPE_61960 = {
+    R: { name: 'Round (cylindrical)', short: 'Cylindrical' },
+    P: { name: 'Prismatic / Pouch', short: 'Prismatic' }
+  };
+
+  const IEC_PRIMARY_CHEM = {
+    '':   { name: 'Zinc-Carbon (Leclanché)', short: 'Zinc-Carbon', voltage: '1.5 V', rechargeable: false },
+    'L':  { name: 'Alkaline (Zn-MnO₂)', short: 'Alkaline', voltage: '1.5 V', rechargeable: false },
+    'C':  { name: 'Lithium / Manganese Dioxide (Li-MnO₂)', short: 'Li-MnO₂', voltage: '3.0 V', rechargeable: false },
+    'B':  { name: 'Lithium / Carbon Monofluoride (Li-CFx)', short: 'Li-CFx', voltage: '3.0 V', rechargeable: false },
+    'E':  { name: 'Lithium / Thionyl Chloride (Li-SOCl₂)', short: 'Li-SOCl₂', voltage: '3.6 V', rechargeable: false, primaryLithiumDanger: true },
+    'F':  { name: 'Lithium / Iron Disulfide (Li-FeS₂)', short: 'Li-FeS₂', voltage: '1.5 V', rechargeable: false },
+    'S':  { name: 'Silver Oxide (Ag₂O-Zn)', short: 'Silver Oxide', voltage: '1.55 V', rechargeable: false },
+    'P':  { name: 'Zinc-Air', short: 'Zinc-Air', voltage: '1.4 V', rechargeable: false },
+    'H':  { name: 'Nickel-Metal Hydride (NiMH)', short: 'NiMH', voltage: '1.2 V', rechargeable: true },
+    'K':  { name: 'Nickel-Cadmium (NiCd)', short: 'NiCd', voltage: '1.2 V', rechargeable: true },
+    'LIR':{ name: 'Lithium-ion Rechargeable', short: 'Li-ion', voltage: '3.6 V nom (4.2 V max)', rechargeable: true },
+    'ML': { name: 'Manganese Lithium Rechargeable', short: 'Mn-Li', voltage: '3.0 V', rechargeable: true },
+    'VL': { name: 'Vanadium Pentoxide Lithium', short: 'V-Li', voltage: '3.0 V', rechargeable: true }
+  };
+
+  const STANDALONE_CHEM = {
+    'INR': { title: 'INR (Li-ion Nickel-Manganese-Cobalt / NCA)', v: '3.6–3.7 V nom · 4.2 V full · 2.5 V cutoff', desc: 'Cylindrical Li-ion with nickel-rich cathode. The modern standard for enthusiast flashlights (Molicel, Samsung, LG, Reliance, EVE).', tokens: [['I','Anode','Li-ion',TOK_COLORS.chem1],['N','Cathode','Nickel (NMC/NCA)',TOK_COLORS.chem2],['R','Shape','Round',TOK_COLORS.shape]] },
+    'ICR': { title: 'ICR (Li-ion Cobalt Oxide)', v: '3.6–3.7 V nom · 4.2 V full · 2.75 V cutoff', desc: 'Older high-energy cobalt Li-ion chemistry. Lower thermal stability and lower CDR than modern INR cells.', tokens: [['I','Anode','Li-ion',TOK_COLORS.chem1],['C','Cathode','Cobalt (LCO)',TOK_COLORS.chem2],['R','Shape','Round',TOK_COLORS.shape]] },
+    'IMR': { title: 'IMR (Li-ion Manganese Oxide)', v: '3.6–3.7 V nom · 4.2 V full · 2.5 V cutoff', desc: 'Manganese-based high-drain chemistry; historically prized for safer failure mode and low resistance. Many cells labeled IMR today are actually NMC hybrids.', tokens: [['I','Anode','Li-ion',TOK_COLORS.chem1],['M','Cathode','Manganese (LMO)',TOK_COLORS.chem2],['R','Shape','Round',TOK_COLORS.shape]] },
+    'IFR': { title: 'IFR (LiFePO₄ / Lithium Iron Phosphate)', v: '3.2 V nom · 3.65 V full · 2.0–2.5 V cutoff', desc: 'Extremely safe, 2,000–4,000+ cycle chemistry with flat 3.2 V curve. Lower energy density than NMC; needs a 3.65 V charger setting!', tokens: [['I','Anode','Li-ion',TOK_COLORS.chem1],['F','Cathode','Iron Phosphate',TOK_COLORS.chem2],['R','Shape','Round',TOK_COLORS.shape]] },
+    'LFP': { title: 'LFP (LiFePO₄ / Lithium Iron Phosphate)', v: '3.2 V nom · 3.65 V full · 2.5 V cutoff', desc: 'Safe, long-life lithium iron phosphate chemistry. Requires a LiFePO₄-compatible charger (3.65 V cutoff, never 4.2 V).', tokens: [['LFP','Chemistry','LiFePO₄',TOK_COLORS.chem1]] },
+    'NMC': { title: 'NMC (Lithium Nickel Manganese Cobalt)', v: '3.6–3.7 V nom · 4.2 V full · 2.5 V cutoff', desc: 'Dominant rechargeable Li-ion chemistry balancing energy density and high discharge current.', tokens: [['N','Nickel','Capacity',TOK_COLORS.chem1],['M','Manganese','Stability',TOK_COLORS.chem2],['C','Cobalt','Power/Life',TOK_COLORS.shape]] },
+    'NCA': { title: 'NCA (Lithium Nickel Cobalt Aluminum)', v: '3.6 V nom · 4.2 V full · 2.5 V cutoff', desc: 'High energy density chemistry used by Panasonic/Sanyo (NCR series) and Tesla cells.', tokens: [['N','Nickel','Capacity',TOK_COLORS.chem1],['C','Cobalt','Power',TOK_COLORS.chem2],['A','Aluminum','Stability',TOK_COLORS.shape]] },
+    'LCO': { title: 'LCO (Lithium Cobalt Oxide)', v: '3.6–3.7 V nom · 4.2 V full · 2.75 V cutoff', desc: 'High energy density chemistry common in phone/laptop pouch cells.', tokens: [['LCO','Chemistry','LiCoO₂',TOK_COLORS.chem1]] },
+    'LMO': { title: 'LMO (Lithium Manganese Oxide)', v: '3.7 V nom · 4.2 V full · 2.5 V cutoff', desc: 'High-discharge, thermally stable cathode chemistry (IMR).', tokens: [['LMO','Chemistry','LiMn₂O₄',TOK_COLORS.chem1]] },
+    'LTO': { title: 'LTO (Lithium Titanate)', v: '2.4 V nom · 2.8 V full · 1.5 V cutoff', desc: 'Ultra-fast charging, extreme cold performance (−30 °C), 10,000+ cycles, lower energy density.', tokens: [['LTO','Anode','Li₄Ti₅O₁₂',TOK_COLORS.chem1]] },
+    'LIPO': { title: 'LiPo (Lithium-Ion Polymer)', v: '3.7 V nom · 4.2 V full · 3.0 V cutoff', desc: 'Soft foil pouch format using gel/polymer separator. Lightweight, custom shapes, common in RC & flat flashlights (Wuben X-series, Nitecore EDC).', tokens: [['Li','Lithium','Ion',TOK_COLORS.chem1],['Po','Polymer','Pouch',TOK_COLORS.shape]] },
+    'LIHV': { title: 'LiHV (High-Voltage LiPo / Li-ion)', v: '3.8–3.85 V nom · 4.35 V full · 3.0 V cutoff', desc: 'High-voltage lithium chemistry charged to 4.35 V for extra energy density. Do not charge standard 4.2 V cells on a LiHV setting.', tokens: [['Li','Lithium','Ion',TOK_COLORS.chem1],['HV','High Volt','4.35 V max',TOK_COLORS.shape]] },
+    'NIMH': { title: 'NiMH (Nickel-Metal Hydride)', v: '1.2 V nom · 1.45 V full · 1.0 V cutoff', desc: 'Leak-proof rechargeable replacement for AA/AAA alkalines (e.g. Eneloop). Handles high current far better than alkaline and never leaks inside flashlights.', tokens: [['Ni','Cathode','Nickel',TOK_COLORS.chem1],['MH','Anode','Metal Hydride',TOK_COLORS.chem2]] },
+    'NICD': { title: 'NiCd (Nickel-Cadmium)', v: '1.2 V nom · 1.45 V full · 1.0 V cutoff', desc: 'Legacy rugged rechargeable chemistry; largely replaced by NiMH due to cadmium toxicity and lower capacity.', tokens: [['Ni','Cathode','Nickel',TOK_COLORS.chem1],['Cd','Anode','Cadmium',TOK_COLORS.chem2]] },
+    'LISOCL2': { title: 'Li-SOCl₂ (Lithium Thionyl Chloride)', v: '3.6 V nom (non-rechargeable!)', desc: 'Primary industrial lithium chemistry (ER14505, ER14250) with 10+ year shelf life and very low drain. Never recharge.', tokens: [['Li','Anode','Lithium',TOK_COLORS.chem1],['SOCl₂','Cathode','Thionyl Cl',TOK_COLORS.chem2]] }
+  };
+
+  // Household & special IEC / ANSI sizes
+  const HOUSEHOLD_SIZES = {
+    '61':  { common: 'AAAA', d: 8.3,  h: 42.5, cap: '500–650 mAh', uses: 'Stylus pens (Surface Pen), laser pointers, mini penlights' },
+    '03':  { common: 'AAA',  d: 10.5, h: 44.5, cap: '850–1,200 mAh', uses: 'Keychain lights, TV remotes, headlamps (prefer Eneloop NiMH to avoid leaks!)' },
+    '6':   { common: 'AA',   d: 14.5, h: 50.5, cap: '2,000–3,000 mAh', uses: 'Dual-fuel EDC lights (D3AA, Convoy T3), mice, remotes, clocks' },
+    '1':   { common: 'N',    d: 12.0, h: 30.2, cap: '800–1,000 mAh', uses: 'Compact optics, laser sights, pocket meters, mini lights' },
+    '14':  { common: 'C',    d: 26.2, h: 50.0, cap: '7,000–8,000 mAh', uses: 'Classic Maglites, medium lanterns, radios' },
+    '20':  { common: 'D',    d: 34.2, h: 61.5, cap: '12,000–18,000 mAh', uses: 'Large Maglites, camping lanterns, megaphones' },
+    '44':  { common: 'AG13 / 357', d: 11.6, h: 5.4, isCoin: true, cap: '110–190 mAh', uses: 'Digital calipers, calculators, laser pointers, small lights' },
+    '41':  { common: 'AG3 / 392',  d: 7.9,  h: 3.6, isCoin: true, cap: '25–45 mAh', uses: 'Thermometers, watches, micro LEDs' },
+    '54':  { common: 'AG10 / 389', d: 11.6, h: 3.1, isCoin: true, cap: '70–85 mAh', uses: 'Watches, calculators, small electronics' },
+    '48':  { common: 'Size 13 (PR48)', d: 7.9, h: 5.4, isCoin: true, cap: '280–310 mAh', uses: 'Hearing aids (orange tab)' },
+    '70':  { common: 'Size 10 (PR70)', d: 5.8, h: 3.6, isCoin: true, cap: '90–105 mAh', uses: 'In-ear hearing aids (yellow tab)' }
+  };
+
+  const KNOWN_COINS = {
+    '2032': { d: 20.0, h: 3.2, cap: '210–240 mAh', uses: 'AirTags, car key fobs, motherboard CMOS, red-dot optics, scales' },
+    '2025': { d: 20.0, h: 2.5, cap: '150–170 mAh', uses: 'Slim remotes, key fobs, bike lights' },
+    '2016': { d: 20.0, h: 1.6, cap: '90 mAh', uses: 'Ultra-thin key fobs, watches, mini squeeze lights (Photon)' },
+    '2450': { d: 24.5, h: 5.0, cap: '550–620 mAh', uses: 'Smart home sensors, bike computers, electronic shelf labels' },
+    '2477': { d: 24.5, h: 7.7, cap: '950–1,000 mAh', uses: 'Long-life IoT sensors, industrial trackers' },
+    '2430': { d: 24.5, h: 3.0, cap: '270–300 mAh', uses: 'Watches, heart-rate straps, remotes' },
+    '2320': { d: 23.0, h: 2.0, cap: '130–150 mAh', uses: 'Car remotes, slim devices' },
+    '3032': { d: 30.0, h: 3.2, cap: '500 mAh', uses: 'Large industrial memory backup, specialty sensors' },
+    '1632': { d: 16.0, h: 3.2, cap: '130–140 mAh', uses: 'Car key fobs, red-dot sights, TPMS sensors' },
+    '1620': { d: 16.0, h: 2.0, cap: '75 mAh', uses: 'Watches, slim car fobs' },
+    '1616': { d: 16.0, h: 1.6, cap: '50–55 mAh', uses: 'Digital watches, ultra-slim fobs' },
+    '1225': { d: 12.5, h: 2.5, cap: '48–50 mAh', uses: 'Compact remotes, fitness devices' },
+    '1220': { d: 12.5, h: 2.0, cap: '35–40 mAh', uses: 'Mini remotes, BIOS backup, glucometers' },
+    '927':  { d: 9.5,  h: 2.7, cap: '30 mAh', uses: 'Micro LEDs, compact watches' }
+  };
+
+  // ER (Li-SOCl2) known primary lithium cylindrical cells
+  const KNOWN_ER = {
+    '14505': { d: 14.5, h: 50.5, cap: '2,400–2,700 mAh', equiv: 'AA size' },
+    '14250': { d: 14.5, h: 25.2, cap: '1,200 mAh', equiv: '1/2 AA size' },
+    '14335': { d: 14.5, h: 33.5, cap: '1,650 mAh', equiv: '2/3 AA size' },
+    '17335': { d: 17.0, h: 33.5, cap: '2,100 mAh', equiv: '2/3 A size' },
+    '17505': { d: 17.0, h: 50.5, cap: '3,400–3,600 mAh', equiv: 'A size' },
+    '18505': { d: 18.5, h: 50.5, cap: '4,000 mAh', equiv: 'A+ size' },
+    '26500': { d: 26.2, h: 50.0, cap: '8,500–9,000 mAh', equiv: 'C size' },
+    '34615': { d: 34.2, h: 61.5, cap: '19,000 mAh', equiv: 'D size' }
+  };
+
+  // Enthusiast flashlight true-scale lineup
+  const LINEUP_BASE = [
+    { code: '10440', type: 'cyl', d: 10, h: 44, label: '10×44' },
+    { code: '14500', type: 'cyl', d: 14, h: 50, label: '14×50' },
+    { code: '16340', type: 'cyl', d: 16, h: 34, label: '16×34' },
+    { code: '18350', type: 'cyl', d: 18, h: 35, label: '18×35' },
+    { code: '18650', type: 'cyl', d: 18, h: 65, label: '18×65' },
+    { code: '21700', type: 'cyl', d: 21, h: 70, label: '21×70' },
+    { code: '26650', type: 'cyl', d: 26, h: 65, label: '26×65' },
+    { code: '26800', type: 'cyl', d: 26, h: 80, label: '26×80' },
+    { code: '46950', type: 'cyl', d: 46, h: 95, label: '46×95' }
+  ];
+
+  // ============================================================
+  // 4. HELPERS
+  // ============================================================
+  function article(code) {
+    return /^([AEFHILMNORSX]|18|11|8)/.test(code) ? 'An' : 'A';
+  }
+
+  function formatVolume(volMm3, isSelf18650, isSelfAA) {
+    const cm3 = volMm3 / 1000;
+    const cmStr = cm3 >= 10 ? cm3.toFixed(1) : cm3.toFixed(2);
+    const parts = [];
+    if (!isSelf18650 && volMm3 > 2500) {
+      parts.push(`${(volMm3 / VOL_18650).toFixed(2)}× 18650`);
+    }
+    if (!isSelfAA && volMm3 > 1000) {
+      parts.push(`${(volMm3 / VOL_AA).toFixed(1)}× AA`);
+    }
+    return parts.length ? `${cmStr} cm³ (${parts.join(' · ')})` : `${cmStr} cm³`;
+  }
+
+  function formatRelativePct(volMm3) {
+    const pct = Math.round(((volMm3 / VOL_18650) - 1) * 100);
+    if (pct > 5) return `about ${pct}% larger by volume than an 18650`;
+    if (pct < -5) return `about ${Math.abs(pct)}% smaller by volume than an 18650`;
+    return `nearly identical in volume to an 18650`;
+  }
+
+  function lookupCellModel(suffix, sizeKey) {
+    if (!suffix) return null;
+    const s = suffix.toUpperCase().replace(/^[-_/]+/, '');
+    if (CELL_MODELS[s]) {
+      // Avoid matching 'B' on non-18650 cells unless size matches
+      if (s === 'B' && sizeKey && sizeKey !== '18650') return null;
+      return CELL_MODELS[s];
+    }
+    // Strip trailing hyphenated batch/version or leading CG- etc.
+    const compact = s.replace(/[-_]/g, '');
+    if (CELL_MODELS[compact]) return CELL_MODELS[compact];
+    return null;
+  }
+
+  // Strip optional brand words & terminal/protection modifiers before parsing
+  function preprocessInput(raw) {
+    let str = raw.trim().toUpperCase();
+    const mods = [];
+
+    // Extract flashlight modifiers like PROTECTED, UNPROTECTED, BUTTON TOP, FLAT TOP, USB-C, BT, FT, PCB
+    const modPatterns = [
+      { re: /\b(USB[- ]?C|USBC)\b/g, code: 'USB-C', role: 'Feature', val: 'USB-C port', detail: 'Built-in USB-C charging circuit (+3–5 mm longer; may not fit tight flat-top-only lights).' },
+      { re: /\bUNPROTECTED\b/g, code: 'UNPROT', role: 'Circuit', val: 'Unprotected', detail: 'Bare cell without PCB — standard length, required for high-drain FET lights and tight tubes.' },
+      { re: /\b(PROTECTED|PCB)\b/g, code: 'PCB', role: 'Circuit', val: 'Protected', detail: 'Has protection circuit (+2–4 mm longer; trips on over-current/over-discharge — check CDR & tube length).' },
+      { re: /\b(BUTTON[- ]?TOP|BT)\b/g, code: 'BT', role: 'Terminal', val: 'Button-top', detail: 'Raised positive nub (+1–2 mm longer; needed for series packs or physical reverse-polarity protection rings).' },
+      { re: /\b(FLAT[- ]?TOP|FT)\b/g, code: 'FT', role: 'Terminal', val: 'Flat-top', detail: 'Flush positive terminal — standard for single-cell enthusiast lights (Emisar, Fireflies, Zebralight).' }
+    ];
+    for (const mp of modPatterns) {
+      if (mp.re.test(str)) {
+        mods.push({ chars: mp.code, role: mp.role, val: mp.val, color: TOK_COLORS.extra, detail: mp.detail });
+        str = str.replace(mp.re, ' ');
+      }
+    }
+
+    // Strip known brand words if followed by a model/code (e.g. "Molicel P50B", "Samsung 50S", "Vapcell H10")
+    let brandPrefix = null;
+    const brandRe = /^(MOLICEL|SAMSUNG|SONY|MURATA|PANASONIC|SANYO|VAPCELL|RELIANCE|EVE|AMPACE|BAK|KEEPPOWER|FENIX|OLIGHT|LUMINTOP|WURKKOS|SOFIRN|ACEBEAM|NITECORE|ENERGIZER|DURACELL|LISHEN|TENPOWER|SHOCKLI|EPOCH|SAFT|TADIRAN|SEIKO|EEMB|MAKERFOCUS|ADAFRUIT|YINLONG|YUASA|LG)\s+(.+)$/;
+    const bm = str.trim().match(brandRe);
+    if (bm) {
+      brandPrefix = bm[1];
+      str = bm[2].trim();
+    }
+
+    return { str: str.trim(), brandPrefix, mods };
+  }
+
+  // ============================================================
+  // 5. MAIN BATTERY DECODER ENGINE
+  // ============================================================
+  function decodeBattery(rawInput) {
+    if (!rawInput || !rawInput.trim()) return null;
+    const { str, brandPrefix, mods } = preprocessInput(rawInput);
+    const cleaned = str.replace(/\s+/g, '');
+    if (!cleaned) return null;
+
+    function attachMods(res) {
+      if (!res || res.unrecognized || !mods.length) return res;
+      res.tokens = [...res.tokens, ...mods];
+      const hasLong = mods.some(m => m.chars === 'PCB' || m.chars === 'USB-C' || m.chars === 'BT');
+      if (hasLong && res.shape === 'cyl') {
+        const extra = 'Note: protected, button-top, or USB-C cells are typically 2–5 mm longer than bare cell dimensions — check flashlight tube fit.';
+        res.note = res.note ? `${res.note}<br/>${extra}` : extra;
+      }
+      return res;
+    }
+
+    // ----------------------------------------------------------
+    // A. Eneloop NiMH codes (BK-3MCC, BK-3HCCA, BK-4MCC, ENELOOP)
+    // ----------------------------------------------------------
+    const eneloopMap = {
+      'ENELOOP':  { sz: '6',  pro: false, cap: '2,000 mAh', cycles: '2,100 cycles', label: 'BK-3MCC' },
+      'ENELOOPPRO': { sz: '6', pro: true, cap: '2,550 mAh', cycles: '500 cycles', label: 'BK-3HCCA' },
+      'BK-3MCC':  { sz: '6',  pro: false, cap: '2,000 mAh', cycles: '2,100 cycles', label: 'BK-3MCC' },
+      'BK-3MCCE': { sz: '6',  pro: false, cap: '2,000 mAh', cycles: '2,100 cycles', label: 'BK-3MCCE' },
+      'BK-3HCCA': { sz: '6',  pro: true,  cap: '2,550 mAh', cycles: '500 cycles', label: 'BK-3HCCA' },
+      'BK-3HCCE': { sz: '6',  pro: true,  cap: '2,550 mAh', cycles: '500 cycles', label: 'BK-3HCCE' },
+      'BK-4MCC':  { sz: '03', pro: false, cap: '800 mAh',   cycles: '2,100 cycles', label: 'BK-4MCC' },
+      'BK-4MCCE': { sz: '03', pro: false, cap: '800 mAh',   cycles: '2,100 cycles', label: 'BK-4MCCE' },
+      'BK-4HCCA': { sz: '03', pro: true,  cap: '930 mAh',   cycles: '500 cycles', label: 'BK-4HCCA' },
+      'BK-4HCCE': { sz: '03', pro: true,  cap: '930 mAh',   cycles: '500 cycles', label: 'BK-4HCCE' }
+    };
+    const enKey = cleaned.replace(/^BK(\d)/, 'BK-$1');
+    if (eneloopMap[enKey] || eneloopMap[cleaned]) {
+      const e = eneloopMap[enKey] || eneloopMap[cleaned];
+      const sz = HOUSEHOLD_SIZES[e.sz];
+      const vol = Math.PI * (sz.d / 2) ** 2 * sz.h;
+      const isBK = /^BK-/.test(enKey);
+      const tokens = isBK ? [
+        { chars: 'BK', role: 'Series', val: 'Eneloop', color: TOK_COLORS.chem1, detail: 'Panasonic Eneloop low-self-discharge (LSD) NiMH rechargeable cell.' },
+        { chars: e.sz === '6' ? '3' : '4', role: 'Size', val: sz.common, color: TOK_COLORS.dim1, detail: e.sz === '6' ? '3 = AA size (Ø 14.5 × 50.5 mm, IEC HR6).' : '4 = AAA size (Ø 10.5 × 44.5 mm, IEC HR03).', dimKey: 'd' },
+        { chars: e.pro ? 'HC' : 'MC', role: 'Grade', val: e.pro ? 'Pro (High Cap)' : 'Standard', color: TOK_COLORS.chem2, detail: e.pro ? 'HC = Eneloop Pro high-capacity (black wrap, ~500 cycles).' : 'MC = Standard white Eneloop (long life, up to 2,100 cycles).' },
+        { chars: enKey.slice(6) || 'C', role: 'Gen/Region', val: 'Rev', color: TOK_COLORS.extra, detail: 'Generation & regional packaging suffix (e.g. CA = North America, CE = Europe).' }
+      ] : [
+        { chars: cleaned, role: 'Cell', val: e.pro ? 'Eneloop Pro AA' : 'Eneloop AA', color: TOK_COLORS.chem1, detail: `Panasonic ${e.label} low-self-discharge NiMH cell (${e.cap}, ${e.cycles}).` }
+      ];
+      return attachMods({
+        code: cleaned,
+        formatBadge: 'Panasonic Eneloop NiMH',
+        shape: 'cyl',
+        dims: { d: sz.d, h: sz.h },
+        tokens,
+        summary: `${article(cleaned)} ${cleaned} is a Panasonic ${e.pro ? 'Eneloop Pro' : 'Eneloop'} ${sz.common} low-self-discharge NiMH cell (${e.cap}, 1.2 V) — the gold-standard leak-free AA/AAA flashlight battery.`,
+        specs: {
+          standard: 'IEC 61951 (NiMH LSD)',
+          iecFormal: e.sz === '6' ? 'HR6' : 'HR03',
+          dimensions: `Ø ${sz.d.toFixed(1)} × ${sz.h.toFixed(1)} mm`,
+          volume: formatVolume(vol, false, e.sz === '6'),
+          chemistry: 'Low-Self-Discharge NiMH',
+          voltage: '1.2 V nom (1.45 V full)',
+          capacity: `${e.cap} (${e.cycles})`,
+          uses: 'Dual-fuel flashlights (Emisar D3AA, Convoy T3/T5, Manker E02), everyday gear'
+        },
+        note: 'Unlike alkalines, NiMH cells handle high flashlight current without collapsing and <strong>won\'t leak</strong> corrosive goo inside expensive lights.'
+      });
+    }
+
+    // ----------------------------------------------------------
+    // B. Multi-Cell Series/Parallel Pack Notation (3S, 4S2P, 2S1P LFP)
+    // ----------------------------------------------------------
+    const packMatch = cleaned.match(/^(\d{1,2})S(?:(\d{1,2})P)?(LIPO|LIHV|LI-?ION|LFP|LIFEPO4|NIMH|NICD)?$/);
+    if (packMatch) {
+      const sCount = parseInt(packMatch[1], 10);
+      const pCount = packMatch[2] ? parseInt(packMatch[2], 10) : 1;
+      const chemRaw = packMatch[3] || 'LIION';
+      if (sCount >= 1 && sCount <= 24 && pCount >= 1 && pCount <= 20) {
+        const packChem = {
+          LIPO:    { name: 'LiPo', nom: 3.7, max: 4.2, min: 3.0 },
+          LIHV:    { name: 'LiHV', nom: 3.8, max: 4.35, min: 3.0 },
+          LIION:   { name: 'Li-ion (NMC/NCA)', nom: 3.6, max: 4.2, min: 2.5 },
+          'LI-ION':{ name: 'Li-ion (NMC/NCA)', nom: 3.6, max: 4.2, min: 2.5 },
+          LFP:     { name: 'LiFePO₄ (LFP)', nom: 3.2, max: 3.65, min: 2.5 },
+          LIFEPO4: { name: 'LiFePO₄ (LFP)', nom: 3.2, max: 3.65, min: 2.5 },
+          NIMH:    { name: 'NiMH', nom: 1.2, max: 1.45, min: 1.0 },
+          NICD:    { name: 'NiCd', nom: 1.2, max: 1.45, min: 1.0 }
+        }[chemRaw];
+        const total = sCount * pCount;
+        const vNom = (sCount * packChem.nom).toFixed(1);
+        const vMax = Number((sCount * packChem.max).toFixed(2)).toString();
+        const vMin = (sCount * packChem.min).toFixed(1);
+        const tokens = [
+          { chars: `${sCount}S`, role: 'Series', val: `${sCount}× Voltage`, color: TOK_COLORS.dim1, detail: `${sCount} cells in series multiplies voltage: ${sCount} × ${packChem.nom} V = ${vNom} V nominal (${vMax} V fully charged).`, dimKey: 's' }
+        ];
+        if (packMatch[2]) {
+          tokens.push({ chars: `${pCount}P`, role: 'Parallel', val: `${pCount}× Cap/CDR`, color: TOK_COLORS.dim2, detail: `${pCount} cells in parallel multiplies capacity and max discharge current by ${pCount}×.`, dimKey: 'p' });
+        }
+        if (packMatch[3]) {
+          tokens.push({ chars: packMatch[3], role: 'Chemistry', val: packChem.name, color: TOK_COLORS.chem1, detail: `${packChem.name}: ${packChem.nom} V nominal, ${packChem.max} V max per cell.` });
+        }
+        return {
+          code: cleaned,
+          formatBadge: 'Series / Parallel Pack',
+          shape: 'pack',
+          dims: { s: sCount, p: pCount, vNom, vMax },
+          tokens,
+          summary: `${article(cleaned)} ${cleaned} pack wires ${sCount} ${packChem.name} cell${sCount > 1 ? 's' : ''} in series${pCount > 1 ? ` × ${pCount} in parallel (${total} cells total)` : ''}, giving ${vNom} V nominal (${vMax} V fully charged).`,
+          specs: {
+            standard: 'Pack Topology (S = Series, P = Parallel)',
+            iecFormal: `${sCount}S${pCount}P`,
+            dimensions: `${total} cell${total > 1 ? 's' : ''} (${sCount}S × ${pCount}P)`,
+            volume: `${pCount}× single-cell capacity & CDR`,
+            chemistry: packChem.name,
+            voltage: `${vNom} V nom (${vMax} V max)`,
+            capacity: `Cutoff ~${vMin} V`,
+            uses: 'Soda-can flashlights (3S/4S carriers), RC packs, e-bikes, power stations'
+          },
+          warning: sCount > 1 ? '<strong>Series safety:</strong> In multi-cell series flashlights (2S/3S/4S), always use matched, married cells of identical model, age, and charge state to prevent reverse-charging a weak cell.' : null
+        };
+      }
+    }
+
+    // ----------------------------------------------------------
+    // C. Fenix ARB-L & Olight ORB & KeepPower Proprietary Codes
+    // ----------------------------------------------------------
+    const fenixMatch = cleaned.match(/^ARB-?L(\d{2})-?(\d{3,4})(U|UP|P|V2(?:\.0)?)?$/);
+    if (fenixMatch) {
+      const [, dia, capNum, feat = ''] = fenixMatch;
+      const sizeMap = { '14': '14500', '16': '16340', '18': '18650', '21': '21700', '26': '26650' };
+      const sizeKey = sizeMap[dia] || `${dia}650`;
+      const known = KNOWN_CYL[sizeKey] || { d: parseInt(dia, 10), h: 65 };
+      const vol = Math.PI * (known.d / 2) ** 2 * known.h;
+      const tokens = [
+        { chars: 'ARB-L', role: 'Series', val: 'Fenix Li-ion', color: TOK_COLORS.chem1, detail: 'Fenix Accumulator Rechargeable Battery (Lithium-ion with built-in PCB protection).' },
+        { chars: dia, role: 'Size', val: sizeKey, color: TOK_COLORS.dim1, detail: `${dia} = ${dia} mm diameter class → protected ${sizeKey} cell (~${known.d} × ${known.h + 4} mm with PCB).`, dimKey: 'd' },
+        { chars: capNum, role: 'Capacity', val: `${Number(capNum).toLocaleString()} mAh`, color: TOK_COLORS.dim2, detail: `Rated nominal capacity: ${Number(capNum).toLocaleString()} mAh.`, dimKey: 'h' }
+      ];
+      if (feat) {
+        const fDesc = feat.startsWith('U') ? 'Built-in USB charging port in the positive end (+4–6 mm longer than bare cell).' : 'Updated generation / protection circuit revision.';
+        tokens.push({ chars: feat, role: 'Feature', val: feat.startsWith('U') ? 'USB Port' : feat, color: TOK_COLORS.extra, detail: fDesc });
+      }
+      return attachMods({
+        code: cleaned,
+        formatBadge: 'Fenix Protected Li-ion',
+        shape: 'cyl',
+        dims: { d: known.d, h: known.h + (feat.startsWith('U') ? 5 : 3.5) },
+        tokens,
+        summary: `${cleaned} is a Fenix protected button-top ${sizeKey} Li-ion battery rated at ${Number(capNum).toLocaleString()} mAh${feat.startsWith('U') ? ' with a built-in USB charging port' : ''}.`,
+        specs: {
+          standard: 'Fenix Proprietary Naming (ARB-L)',
+          iecFormal: known.iec || sizeKey,
+          dimensions: `Ø ~${known.d}.5 × ~${(known.h + (feat.startsWith('U') ? 5 : 3.5)).toFixed(1)} mm`,
+          volume: formatVolume(vol, sizeKey === '18650'),
+          chemistry: 'Li-ion (Protected button-top)',
+          voltage: '3.6 V nom (4.2 V max)',
+          capacity: `${Number(capNum).toLocaleString()} mAh`,
+          uses: 'Fenix & long-tube protected-cell flashlights'
+        },
+        note: `Protected ${sizeKey} cells with USB/PCB are <strong>3.5–6 mm longer</strong> than bare flat-top cells and usually will not fit tight enthusiast hosts (Emisar, Zebralight).`
+      });
+    }
+
+    const olightMatch = cleaned.match(/^ORB\d?-?(\d{3})([CS])(\d{2})$/);
+    if (olightMatch) {
+      const [, sz3, kind, cap2] = olightMatch;
+      const sizeMap = { '145': '14500', '163': '16340', '186': '18650', '217': '21700', '266': '26650' };
+      const sizeKey = sizeMap[sz3] || `${sz3}00`;
+      const known = KNOWN_CYL[sizeKey] || { d: parseInt(sz3.slice(0, 2), 10), h: 65 };
+      const capMah = parseInt(cap2, 10) * 100;
+      const vol = Math.PI * (known.d / 2) ** 2 * known.h;
+      const isCustom = kind === 'C';
+      const tokens = [
+        { chars: 'ORB', role: 'Series', val: 'Olight Li-ion', color: TOK_COLORS.chem1, detail: 'Olight Rechargeable Battery (protected lithium-ion).' },
+        { chars: sz3, role: 'Size', val: sizeKey, color: TOK_COLORS.dim1, detail: `${sz3} = shorthand for ${sizeKey} (Ø ${known.d} × ${known.h} mm nominal).`, dimKey: 'd' },
+        { chars: kind, role: 'Type', val: isCustom ? 'Customized' : 'Standard', color: TOK_COLORS.shape, detail: isCustom ? 'C = Customized dual-pole cell with both + and − contacts on the positive end for Olight magnetic charging.' : 'S = Standard protected button-top polarity.' },
+        { chars: cap2, role: 'Capacity', val: `${capMah.toLocaleString()} mAh`, color: TOK_COLORS.dim2, detail: `${cap2} × 100 = ${capMah.toLocaleString()} mAh rated capacity.`, dimKey: 'h' }
+      ];
+      return attachMods({
+        code: cleaned,
+        formatBadge: 'Olight Protected Li-ion',
+        shape: 'cyl',
+        dims: { d: known.d, h: known.h + 4 },
+        tokens,
+        summary: `${cleaned} is an Olight ${isCustom ? 'customized ' : ''}protected ${sizeKey} Li-ion battery rated at ${capMah.toLocaleString()} mAh.`,
+        specs: {
+          standard: 'Olight Naming (ORB)',
+          iecFormal: known.iec || sizeKey,
+          dimensions: `Ø ~${known.d}.5 × ~${known.h + 4} mm`,
+          volume: formatVolume(vol, sizeKey === '18650'),
+          chemistry: 'Li-ion (Protected)',
+          voltage: '3.6 V nom (4.2 V max)',
+          capacity: `${capMah.toLocaleString()} mAh`,
+          uses: 'Olight flashlights (Warrior, Seeker, Baton, Perun series)'
+        },
+        warning: isCustom ? '<strong>Proprietary terminals:</strong> Olight "C" cells put a negative ring around the positive end — they will not charge in some normal bays and may short if mishandled in non-Olight hosts.' : null
+      });
+    }
+
+    const kpMatch = cleaned.match(/^(P|UH)(14|16|18|21|26)(\d{2})([A-Z]\d?)?$/);
+    if (kpMatch && !(kpMatch[1] === 'P' && kpMatch[2] === '21' && kpMatch[3] === '50' && !kpMatch[4])) {
+      const [, pre, dia, cap2, suf = ''] = kpMatch;
+      const szMap = { '14': '14500', '16': '16340', '18': '18650', '21': '21700', '26': '26650' };
+      const sizeKey = (dia === '18' && parseInt(cap2, 10) <= 16) ? '18350' : szMap[dia];
+      const known = KNOWN_CYL[sizeKey];
+      const capMah = parseInt(cap2, 10) * 100;
+      const vol = Math.PI * (known.d / 2) ** 2 * known.h;
+      const isUsb = suf.includes('U');
+      const tokens = [
+        { chars: pre, role: 'Line', val: pre === 'P' ? 'Protected' : 'Ultra-High', color: TOK_COLORS.chem1, detail: pre === 'P' ? 'KeepPower Protected series (built-in Seiko/TI PCB).' : 'KeepPower Ultra-High-Drain series.' },
+        { chars: dia, role: 'Size', val: sizeKey, color: TOK_COLORS.dim1, detail: `${dia} mm diameter class (${sizeKey}).`, dimKey: 'd' },
+        { chars: cap2, role: 'Capacity', val: `${capMah.toLocaleString()} mAh`, color: TOK_COLORS.dim2, detail: `Nominal capacity ~${capMah.toLocaleString()} mAh.`, dimKey: 'h' }
+      ];
+      if (suf) {
+        tokens.push({ chars: suf, role: 'Variant', val: isUsb ? 'USB-C' : suf, color: TOK_COLORS.extra, detail: isUsb ? 'Built-in USB-C charging port.' : suf === 'R' ? 'High-drain protection circuit (typically 10–15 A).' : `Cell revision / underlying OEM grade (${suf}).` });
+      }
+      return attachMods({
+        code: cleaned,
+        formatBadge: 'KeepPower Protected Cell',
+        shape: 'cyl',
+        dims: { d: known.d, h: known.h + (isUsb ? 5 : 3.5) },
+        tokens,
+        summary: `${cleaned} is a KeepPower ${pre === 'P' ? 'protected ' : ''}${sizeKey} Li-ion cell rated around ${capMah.toLocaleString()} mAh${isUsb ? ' with built-in USB-C charging' : ''}.`,
+        specs: {
+          standard: 'KeepPower Protected Naming',
+          iecFormal: known.iec || sizeKey,
+          dimensions: `Ø ~${known.d}.6 × ~${(known.h + (isUsb ? 5 : 3.5)).toFixed(1)} mm`,
+          volume: formatVolume(vol, sizeKey === '18650'),
+          chemistry: 'Li-ion (Protected PCB)',
+          voltage: '3.6–3.7 V nom (4.2 V max)',
+          capacity: `~${capMah.toLocaleString()} mAh`,
+          uses: 'Protected-cell flashlights (Acebeam, Skilhunt, Fenix, Malkoff)'
+        },
+        note: 'KeepPower protected cells add ~3.5–5 mm in length — check tube clearance on compact flat-top-only flashlights.'
+      });
+    }
+
+    // ----------------------------------------------------------
+    // D. LG Real Wrapper Codes (LGDBHG21865, LGDBMJ11865, LGDBM50LT2170, LGBM58T2170)
+    // ----------------------------------------------------------
+    const lgMatch = cleaned.match(/^LG([A-Z]{1,2})([A-Z]{1,2}\d{1,2}[A-Z]{0,2})(1865|2170|18650|21700)$/);
+    if (lgMatch) {
+      const [, line, modelCode, dimRaw] = lgMatch;
+      const d = parseInt(dimRaw.slice(0, 2), 10);
+      const h = parseInt(dimRaw.slice(2, 4), 10);
+      const sizeKey = `${d}${h}0`;
+      const known = KNOWN_CYL[sizeKey];
+      const model = lookupCellModel(modelCode, sizeKey);
+      const vol = Math.PI * (d / 2) ** 2 * h;
+      const tokens = [
+        { chars: 'LG', role: 'Maker', val: 'LG Energy', color: TOK_COLORS.chem1, detail: 'LG Chem / LG Energy Solution factory wrapper code.' },
+        { chars: line, role: 'Line', val: `Grade ${line}`, color: TOK_COLORS.chem2, detail: `Factory cell series / cathode lot code (${line}).` },
+        { chars: modelCode, role: 'Model', val: model ? `${model.cap}` : modelCode, color: TOK_COLORS.extra, detail: model ? `LG ${modelCode}: ${model.cap}, ${model.cdr} CDR, IR ${model.ir}. ${model.driver}.` : `LG model identifier "${modelCode}".` },
+        { chars: dimRaw.slice(0, 2), role: 'Diameter', val: `${d} mm`, color: TOK_COLORS.dim1, detail: `Diameter: ${d} mm.`, dimKey: 'd' },
+        { chars: dimRaw.slice(2, 4), role: 'Length', val: `${h} mm`, color: TOK_COLORS.dim2, detail: `Length: ${h} mm (LG prints 4-digit ${d}${h} without the trailing 0).`, dimKey: 'h' }
+      ];
+      return attachMods({
+        code: cleaned,
+        formatBadge: 'LG Factory Wrapper Code',
+        shape: 'cyl',
+        dims: { d, h },
+        tokens,
+        summary: `${cleaned} is an LG ${modelCode} ${sizeKey} cylindrical Li-ion cell (${d} × ${h} mm)${model ? ` rated at ${model.cap} and ${model.cdr} CDR` : ''}.`,
+        specs: {
+          standard: 'LG Chem Factory Code (INR)',
+          iecFormal: known?.iec || `INR${d + 1}/${h + 1}`,
+          dimensions: `Ø ${d}.0 × ${h}.0 mm`,
+          volume: formatVolume(vol, sizeKey === '18650'),
+          chemistry: 'Li-ion · Nickel (NMC)',
+          voltage: '3.6 V nom (4.2 V max)',
+          capacity: model ? model.cap : (known?.cap || 'Varies'),
+          cdr: model ? `${model.cdr} (IR ${model.ir})` : null,
+          uses: model ? model.driver : (known?.uses || 'Flashlights & packs')
+        },
+        note: `LG factory wrappers print the 4-digit size (<strong>${d}${h}</strong>) at the end — dropping the trailing 0 from <strong>${sizeKey}</strong>.`
+      });
+    }
+
+    // ----------------------------------------------------------
+    // E. Li-SOCl2 Primary Cylindrical (ER14505, ER14250, ER26500, ER34615)
+    // ----------------------------------------------------------
+    const erMatch = cleaned.match(/^ER(\d{2})(\d{3})([A-Z]?)$/);
+    if (erMatch) {
+      const [, dStr, hStr, suf] = erMatch;
+      const digits = dStr + hStr;
+      const known = KNOWN_ER[digits];
+      const d = known ? known.d : parseInt(dStr, 10);
+      const h = known ? known.h : parseInt(hStr, 10) / 10;
+      if (d >= 10 && d <= 40 && h >= 15 && h <= 80) {
+        const vol = Math.PI * (d / 2) ** 2 * h;
+        const tokens = [
+          { chars: 'E', role: 'Chemistry', val: 'Li-SOCl₂', color: TOK_COLORS.chem1, detail: 'E = Lithium Thionyl Chloride (3.6 V PRIMARY / NON-RECHARGEABLE, 10+ year shelf life).' },
+          { chars: 'R', role: 'Shape', val: 'Round', color: TOK_COLORS.shape, detail: 'R = Round cylindrical cell.' },
+          { chars: dStr, role: 'Diameter', val: `${d} mm`, color: TOK_COLORS.dim1, detail: `Diameter ≈ ${d} mm${known ? ` (${known.equiv})` : ''}.`, dimKey: 'd' },
+          { chars: hStr, role: 'Length', val: `${h.toFixed(1)} mm`, color: TOK_COLORS.dim2, detail: `Length in tenths of a mm: ${hStr} = ${h.toFixed(1)} mm.`, dimKey: 'h' }
+        ];
+        if (suf) {
+          tokens.push({ chars: suf, role: 'Variant', val: suf === 'M' ? 'Spiral/High-Drain' : suf, color: TOK_COLORS.extra, detail: suf === 'M' ? 'M = Spiral-wound construction for higher pulse current (vs standard bobbin type).' : `Manufacturer suffix "${suf}".` });
+        }
+        return attachMods({
+          code: cleaned,
+          formatBadge: 'Li-SOCl₂ Primary (Non-Rech.)',
+          shape: 'cyl',
+          dims: { d, h },
+          tokens,
+          summary: `${article(cleaned)} ${cleaned} is a disposable 3.6 V Lithium-Thionyl Chloride primary cell (${d} × ${h.toFixed(1)} mm${known ? `, ${known.equiv}` : ''}) built for 10+ year low-drain standby.`,
+          specs: {
+            standard: 'IEC 60086 (Primary Li-SOCl₂)',
+            iecFormal: `ER${digits}`,
+            dimensions: `Ø ${d.toFixed(1)} × ${h.toFixed(1)} mm`,
+            volume: formatVolume(vol),
+            chemistry: 'Lithium Thionyl Chloride (Primary)',
+            voltage: '3.6 V nom (non-rechargeable)',
+            capacity: known ? known.cap : 'High capacity, low drain',
+            uses: 'Utility meters, PLC memory backup, IoT sensors, GPS trackers'
+          },
+          danger: '<strong>DO NOT RECHARGE OR USE IN HIGH-DRAIN LIGHTS:</strong> Even though it reads 3.6 V and looks like a 14500/AA, ER cells are non-rechargeable primary lithium-thionyl chloride and can vent or rupture if charged.'
+        });
+      }
+    }
+
+    // ----------------------------------------------------------
+    // E2. Industrial IoT Primary Li-SOCl2 (Saft LS/LSH, Tadiran TL), Seiko MS RTC coins, & Solar Prismatic/SLA
+    // ----------------------------------------------------------
+    const indKey = cleaned.replace(/^TL(\d{4})$/, 'TL-$1');
+    if (INDUSTRIAL_PRIMARY[indKey]) {
+      const p = INDUSTRIAL_PRIMARY[indKey];
+      const vol = Math.PI * (p.d / 2) ** 2 * p.h;
+      const isLsh = indKey.startsWith('LSH');
+      const isTl = indKey.startsWith('TL-');
+      const tokens = isTl ? [
+        { chars: 'TL', role: 'Series', val: 'Tadiran Li-SOCl₂', color: TOK_COLORS.chem1, detail: 'Tadiran Lithium Thionyl Chloride (3.6 V non-rechargeable, −55 °C to +85 °C).' },
+        { chars: indKey.slice(3), role: 'Model', val: p.equiv, color: TOK_COLORS.dim1, detail: `Tadiran size/series code → ${p.equiv} footprint (Ø ${p.d} × ${p.h} mm).`, dimKey: 'd' }
+      ] : isLsh ? [
+        { chars: 'LSH', role: 'Series', val: 'Saft High-Power', color: TOK_COLORS.chem1, detail: 'Saft spiral-wound Li-SOCl₂ (3.6 V primary, handles 1–4 A pulses for LoRaWAN / cellular NB-IoT).' },
+        { chars: indKey.slice(3), role: 'IEC Size', val: p.equiv, color: TOK_COLORS.dim1, detail: `IEC size ${indKey.slice(3)} → ${p.equiv} (Ø ${p.d} × ${p.h} mm).`, dimKey: 'd' }
+      ] : [
+        { chars: 'LS', role: 'Series', val: 'Saft Bobbin', color: TOK_COLORS.chem1, detail: 'Saft bobbin-type Li-SOCl₂ (3.6 V primary, <1%/yr self-discharge, 10–20 yr shelf life).' },
+        { chars: indKey.slice(2, 4), role: 'Diameter', val: `${p.d} mm`, color: TOK_COLORS.dim1, detail: `Nominal diameter ≈ ${p.d} mm (${p.equiv}).`, dimKey: 'd' },
+        { chars: indKey.slice(4), role: 'Length', val: `${p.h} mm`, color: TOK_COLORS.dim2, detail: `Nominal length ≈ ${p.h} mm.`, dimKey: 'h' }
+      ];
+      return {
+        code: cleaned,
+        formatBadge: `${p.maker} Li-SOCl₂ IoT Primary`,
+        shape: 'cyl',
+        dims: { d: p.d, h: p.h },
+        tokens,
+        summary: `${cleaned} is a ${p.maker} ${p.equiv} 3.6 V primary Lithium-Thionyl Chloride cell (${p.cap}, −55 to +85 °C) built for multi-year LoRaWAN, ESP32 deep-sleep, and industrial IoT sensors.`,
+        specs: {
+          standard: `${p.maker} Industrial Li-SOCl₂`,
+          iecFormal: p.iec,
+          dimensions: `Ø ${p.d.toFixed(1)} × ${p.h.toFixed(1)} mm`,
+          volume: formatVolume(vol),
+          chemistry: `Li-SOCl₂ (${p.bob ? 'Bobbin, low-drain' : 'Spiral, high-pulse'})`,
+          voltage: '3.6 V nom (non-rechargeable)',
+          capacity: p.cap,
+          cdr: p.cdr,
+          uses: 'LoRaWAN / Zigbee sensors, utility meters, remote ESP32/STM32 data loggers'
+        },
+        danger: `<strong>DO NOT RECHARGE:</strong> Primary 3.6 V Li-SOCl₂ cell. ${p.bob ? 'Bobbin types have voltage passivation and low continuous current — pair with a supercapacitor or hybrid layer capacitor (HLC) for ESP32 Wi-Fi/LoRa TX bursts.' : 'Spiral LSH cells support 1–4 A TX bursts directly without a supercap.'}`
+      };
+    }
+
+    if (SEIKO_MS[cleaned]) {
+      const ms = SEIKO_MS[cleaned];
+      const dDigit = cleaned[2], hDigits = cleaned.slice(3, 5), suf = cleaned.slice(5);
+      return {
+        code: cleaned,
+        formatBadge: 'Seiko Micro RTC Coin',
+        shape: 'coin',
+        dims: { d: ms.d, h: ms.h },
+        tokens: [
+          { chars: 'MS', role: 'Chemistry', val: 'Li-Mn-Si', color: TOK_COLORS.chem1, detail: 'Seiko Manganese Silicon Lithium rechargeable micro-cell (3.0 V nom, trickle charge 2.8–3.3 V).' },
+          { chars: dDigit, role: 'Diameter', val: `${ms.d} mm`, color: TOK_COLORS.dim1, detail: `Diameter class ${dDigit} → ${ms.d} mm.`, dimKey: 'd' },
+          { chars: hDigits, role: 'Height', val: `${ms.h} mm`, color: TOK_COLORS.dim2, detail: `Height in tenths of a mm: ${hDigits} = ${ms.h} mm.`, dimKey: 'h' },
+          { chars: suf, role: 'Grade', val: suf, color: TOK_COLORS.extra, detail: 'Seiko cell series / solder-tab construction code.' }
+        ],
+        summary: `${cleaned} is a tiny Seiko rechargeable 3.0 V coin cell (${ms.d} × ${ms.h} mm, ${ms.cap}) commonly soldered onto GPS modules (u-blox NEO-6M/M8N, LilyGO T-Beam) and embedded RTCs.`,
+        specs: {
+          standard: 'Seiko MS Rechargeable Micro-Cell',
+          iecFormal: cleaned,
+          dimensions: `Ø ${ms.d.toFixed(1)} × ${ms.h.toFixed(1)} mm`,
+          volume: formatVolume(Math.PI * (ms.d / 2) ** 2 * ms.h),
+          chemistry: 'Lithium Manganese Silicon (Rechargeable)',
+          voltage: '3.0 V nom (charge 2.8–3.3 V)',
+          capacity: ms.cap,
+          uses: ms.uses
+        },
+        note: 'Maintains GPS almanac / ephemeris for fast hot-starts on ESP32 & Meshtastic GPS boards (takes hours of board power to trickle-charge if completely flat).'
+      };
+    }
+
+    const slaAlias = { '12V7AH': 'NP7-12', '12V9AH': 'NP9-12', '12V12AH': 'NP12-12', '6V4.5AH': 'NP4-6', '6V4AH': 'NP4-6' };
+    const blockKey = slaAlias[cleaned] || cleaned;
+    if (LARGE_BLOCKS[blockKey]) {
+      const b = LARGE_BLOCKS[blockKey];
+      const isLfp = blockKey.startsWith('LF') || blockKey === 'MB31';
+      return {
+        code: cleaned,
+        formatBadge: isLfp ? 'Prismatic Solar LiFePO₄' : 'SLA / AGM Lead-Acid',
+        shape: 'pouch',
+        dims: { t: b.t, w: b.w, l: b.l },
+        tokens: [{ chars: cleaned, role: isLfp ? 'EVE Cell' : 'SLA Block', val: b.cap, color: TOK_COLORS.dim1, detail: `${b.name} — ${b.t} × ${b.w} × ${b.l} mm.` }],
+        summary: `${cleaned} is a ${b.name} prismatic block (${b.t} × ${b.w} × ${b.l} mm, ${b.v}).`,
+        specs: {
+          standard: isLfp ? 'EVE Prismatic LiFePO₄' : 'Yuasa / Standard SLA',
+          iecFormal: blockKey,
+          dimensions: `${b.t} × ${b.w} × ${b.l} mm`,
+          volume: formatVolume(b.t * b.w * b.l),
+          chemistry: b.chem,
+          voltage: b.v,
+          capacity: b.cap,
+          uses: b.uses
+        }
+      };
+    }
+
+    // Cylindrical Primary Li-MnO2 (CR14250, CR14505, CR17450, CR17500)
+    const crCylMatch = cleaned.match(/^CR(14250|14505|17450|17500)$/);
+    if (crCylMatch) {
+      const crCylDb = {
+        '14250': { d: 14.5, h: 25.2, cap: '850–950 mAh', equiv: '1/2 AA' },
+        '14505': { d: 14.5, h: 50.5, cap: '1,500–1,800 mAh', equiv: 'AA' },
+        '17450': { d: 17.0, h: 45.0, cap: '2,200–2,400 mAh', equiv: 'A-short' },
+        '17500': { d: 17.0, h: 50.5, cap: '2,400–2,700 mAh', equiv: 'A' }
+      };
+      const c = crCylDb[crCylMatch[1]];
+      return {
+        code: cleaned,
+        formatBadge: 'IEC 60086 Cylindrical Li-MnO₂',
+        shape: 'cyl',
+        dims: { d: c.d, h: c.h },
+        tokens: [
+          { chars: 'C', role: 'Chemistry', val: 'Li-MnO₂', color: TOK_COLORS.chem1, detail: 'C = Lithium / Manganese Dioxide (3.0 V primary, non-rechargeable).' },
+          { chars: 'R', role: 'Shape', val: 'Round', color: TOK_COLORS.shape, detail: 'R = Round cylindrical cell.' },
+          { chars: crCylMatch[1].slice(0, 2), role: 'Diameter', val: `${c.d} mm`, color: TOK_COLORS.dim1, detail: `Diameter ≈ ${c.d} mm (${c.equiv}).`, dimKey: 'd' },
+          { chars: crCylMatch[1].slice(2), role: 'Length', val: `${c.h} mm`, color: TOK_COLORS.dim2, detail: `Length in tenths of a mm: ${c.h} mm.`, dimKey: 'h' }
+        ],
+        summary: `${cleaned} is a 3.0 V primary cylindrical Li-MnO₂ cell (${c.d} × ${c.h} mm, ${c.equiv}) with lower passivation than Li-SOCl₂ for pulsed IoT sensors.`,
+        specs: {
+          standard: 'IEC 60086 (Primary Lithium)',
+          iecFormal: cleaned,
+          dimensions: `Ø ${c.d.toFixed(1)} × ${c.h.toFixed(1)} mm`,
+          volume: formatVolume(Math.PI * (c.d / 2) ** 2 * c.h),
+          chemistry: 'Lithium / MnO₂ (non-rechargeable)',
+          voltage: '3.0 V nominal',
+          capacity: c.cap,
+          uses: 'Smart meters, wireless alarms, PLC backup, IoT sensors'
+        },
+        danger: '<strong>Non-rechargeable:</strong> 3.0 V primary lithium cell — do not put in a Li-ion charger.'
+      };
+    }
+
+    // ----------------------------------------------------------
+    // F. Multi-cell Specialty Primary & Lanterns (9V, CR123A, CR2, 2CR5, CR-P2, A23, A27, 4LR44, 3R12, 4R25, SC)
+    // ----------------------------------------------------------
+    if (/^(9V|6LR61|6LF22|6F22|6HR61|PP3|MN1604|1604A)$/.test(cleaned)) {
+      const is6LR = cleaned === '6LR61' || cleaned === '6HR61' || cleaned === '6LF22';
+      const is6F22 = cleaned === '6F22';
+      const isNiMH = cleaned === '6HR61';
+      const tokens = is6LR ? [
+        { chars: '6', role: 'Cells', val: '6 in series', color: TOK_COLORS.extra, detail: 'Six internal cells wired in series.' },
+        { chars: isNiMH ? 'H' : 'L', role: 'Chemistry', val: isNiMH ? 'NiMH' : 'Alkaline', color: TOK_COLORS.chem1, detail: isNiMH ? 'H = NiMH rechargeable.' : 'L = Alkaline (1.5 V × 6 = 9.0 V).' },
+        { chars: cleaned[2], role: 'Shape', val: cleaned[2] === 'F' ? 'Flat cells' : 'Round cells', color: TOK_COLORS.shape, detail: cleaned[2] === 'F' ? 'F = Six flat stacked cells.' : 'R = Six cylindrical AAAA-style internal cells.' },
+        { chars: cleaned.slice(3), role: 'Size', val: `IEC ${cleaned.slice(3)}`, color: TOK_COLORS.dim1, detail: 'IEC internal cell size code inside a standard 9V block.' }
+      ] : is6F22 ? [
+        { chars: '6', role: 'Cells', val: '6 in series', color: TOK_COLORS.extra, detail: 'Six 1.5 V flat zinc-carbon cells stacked in series.' },
+        { chars: 'F', role: 'Shape', val: 'Flat stack', color: TOK_COLORS.shape, detail: 'F = Flat layered cells.' },
+        { chars: '22', role: 'Size', val: 'IEC 22', color: TOK_COLORS.dim1, detail: 'IEC size 22 rectangular 9V housing.' }
+      ] : [
+        { chars: cleaned, role: 'Standard', val: '9V Block (PP3)', color: TOK_COLORS.dim1, detail: 'Standard 9V rectangular battery (IEC 6LR61 alkaline / 6F22 zinc-carbon).' }
+      ];
+      const w = 26.5, t = 17.5, h = 48.5;
+      return {
+        code: cleaned,
+        formatBadge: 'IEC 60086 Multi-Cell',
+        shape: '9v',
+        dims: { w, t, h },
+        tokens,
+        summary: `${article(cleaned)} ${cleaned} is a rectangular 9V battery (26.5 × 17.5 × 48.5 mm) housing six internal cells in series.`,
+        specs: {
+          standard: 'IEC 60086 (Multi-cell block)',
+          iecFormal: isNiMH ? '6HR61' : '6LR61 / 6F22',
+          dimensions: '26.5 × 17.5 × 48.5 mm',
+          volume: formatVolume(w * t * h),
+          chemistry: isNiMH ? 'NiMH rechargeable' : is6F22 ? 'Zinc-Carbon (primary)' : 'Alkaline (primary)',
+          voltage: isNiMH ? '8.4 V nom (7 cells)' : '9.0 V (6 × 1.5 V)',
+          capacity: isNiMH ? '170–300 mAh' : '500–600 mAh',
+          uses: 'Smoke detectors, multimeters, guitar pedals, wireless mics'
+        },
+        note: 'The leading <strong>6</strong> in <strong>6LR61</strong> means six 1.5 V cells wired in series inside one shell.'
+      };
+    }
+
+    if (/^(CR123A?|CR17345|DL123A|SF123A)$/.test(cleaned)) {
+      const d = 17.0, h = 34.5;
+      const vol = Math.PI * (d / 2) ** 2 * h;
+      const is17345 = cleaned === 'CR17345';
+      const tokens = is17345 ? [
+        { chars: 'C', role: 'Chemistry', val: 'Li-MnO₂', color: TOK_COLORS.chem1, detail: 'C = Lithium / Manganese Dioxide primary (3.0 V, 10-year shelf life, cold-tolerant).' },
+        { chars: 'R', role: 'Shape', val: 'Round', color: TOK_COLORS.shape, detail: 'R = Round cylindrical cell.' },
+        { chars: '17', role: 'Diameter', val: '17 mm', color: TOK_COLORS.dim1, detail: 'Nominal diameter: 17.0 mm.', dimKey: 'd' },
+        { chars: '345', role: 'Length', val: '34.5 mm', color: TOK_COLORS.dim2, detail: 'Length in tenths of a mm: 345 = 34.5 mm.', dimKey: 'h' }
+      ] : [
+        { chars: cleaned.slice(0, 2), role: 'Prefix', val: 'Li-MnO₂', color: TOK_COLORS.chem1, detail: 'Primary 3.0 V Lithium / MnO₂ (CR = IEC; DL = Duracell; SF = SureFire).' },
+        { chars: cleaned.slice(2), role: 'Size', val: '17 × 34.5 mm', color: TOK_COLORS.dim1, detail: 'Tactical / photo 2/3A lithium size; formal IEC dimensional code is CR17345.', dimKey: 'd' }
+      ];
+      return {
+        code: cleaned,
+        formatBadge: 'IEC 60086 Tactical Lithium',
+        shape: 'cyl',
+        dims: { d, h },
+        tokens,
+        summary: `${article(cleaned)} ${cleaned} is a disposable 3.0 V cylindrical lithium cell (17.0 × 34.5 mm) prized in weapon lights and emergency kits for its 10-year shelf life and cold performance.`,
+        specs: {
+          standard: 'IEC 60086 (Primary Lithium)',
+          iecFormal: 'CR17345',
+          dimensions: 'Ø 17.0 × 34.5 mm',
+          volume: formatVolume(vol),
+          chemistry: 'Lithium / MnO₂ (non-rechargeable)',
+          voltage: '3.0 V nominal',
+          capacity: '1,400–1,600 mAh',
+          uses: 'Tactical flashlights (SureFire, Streamlight), weapon lights, optics, cameras'
+        },
+        note: 'Its rechargeable Li-ion cousin is the <strong>16340</strong> (RCR123A) at <strong>3.7 V</strong>. Never mix fresh & used CR123As in 2× series lights — reverse-charging can cause thermal venting.'
+      };
+    }
+
+    if (/^(RCR123A?|RCR123)$/.test(cleaned)) {
+      return decodeBattery('16340');
+    }
+
+    if (/^(CR2|CR15270|KCR2)$/.test(cleaned)) {
+      const d = 15.6, h = 27.0;
+      return {
+        code: cleaned,
+        formatBadge: 'IEC 60086 Primary Lithium',
+        shape: 'cyl',
+        dims: { d, h },
+        tokens: cleaned === 'CR15270' ? [
+          { chars: 'C', role: 'Chemistry', val: 'Li-MnO₂', color: TOK_COLORS.chem1, detail: 'C = Lithium / Manganese Dioxide (3.0 V primary).' },
+          { chars: 'R', role: 'Shape', val: 'Round', color: TOK_COLORS.shape, detail: 'R = Round cylinder.' },
+          { chars: '15', role: 'Diameter', val: '15.6 mm', color: TOK_COLORS.dim1, detail: 'Nominal diameter ~15.6 mm.', dimKey: 'd' },
+          { chars: '270', role: 'Length', val: '27.0 mm', color: TOK_COLORS.dim2, detail: 'Length in tenths of a mm: 270 = 27.0 mm.', dimKey: 'h' }
+        ] : [
+          { chars: 'C', role: 'Chemistry', val: 'Li-MnO₂', color: TOK_COLORS.chem1, detail: 'C = Lithium / Manganese Dioxide (3.0 V primary).' },
+          { chars: 'R', role: 'Shape', val: 'Round', color: TOK_COLORS.shape, detail: 'R = Round cylinder.' },
+          { chars: '2', role: 'Size', val: '15.6 × 27 mm', color: TOK_COLORS.dim1, detail: 'Compact photo/rangefinder cell; formal IEC dimensional code CR15270.', dimKey: 'd' }
+        ],
+        summary: `${article(cleaned)} ${cleaned} is a compact 3.0 V disposable lithium cell (15.6 × 27.0 mm) used in rangefinders, optics, and mini lights.`,
+        specs: {
+          standard: 'IEC 60086 (Primary Lithium)',
+          iecFormal: 'CR15270',
+          dimensions: 'Ø 15.6 × 27.0 mm',
+          volume: formatVolume(Math.PI * (d / 2) ** 2 * h),
+          chemistry: 'Lithium / MnO₂ (non-rechargeable)',
+          voltage: '3.0 V nominal',
+          capacity: '750–850 mAh',
+          uses: 'Laser rangefinders, Instax cameras, compact tactical accessories'
+        }
+      };
+    }
+
+    const specialBlocks = {
+      '2CR5':  { shape: 'pouch', dims: { t: 17, w: 34, l: 45 }, v: '6.0 V (2 × 3.0 V)', cap: '1,400–1,500 mAh', chem: 'Lithium / MnO₂ (twin cell)', iec: '2CR5', uses: 'SLR film cameras, flash units, specialty optics' },
+      'CRP2':  { shape: 'pouch', dims: { t: 19.5, w: 35, l: 36 }, v: '6.0 V (2 × 3.0 V)', cap: '1,400–1,500 mAh', chem: 'Lithium / MnO₂ (twin cell)', iec: 'CR-P2', uses: 'Film cameras, motion sensors, rangefinders' },
+      'CR-P2': { shape: 'pouch', dims: { t: 19.5, w: 35, l: 36 }, v: '6.0 V (2 × 3.0 V)', cap: '1,400–1,500 mAh', chem: 'Lithium / MnO₂ (twin cell)', iec: 'CR-P2', uses: 'Film cameras, motion sensors, rangefinders' },
+      '3R12':  { shape: 'pouch', dims: { t: 22, w: 62, l: 67 }, v: '4.5 V (3 × 1.5 V)', cap: '3,000–6,000 mAh', chem: 'Zinc-Carbon / Alkaline (3 cells)', iec: '3LR12', uses: 'Classic European flat pocket flashlights & lanterns' },
+      '3LR12': { shape: 'pouch', dims: { t: 22, w: 62, l: 67 }, v: '4.5 V (3 × 1.5 V)', cap: '5,000–6,000 mAh', chem: 'Alkaline (3 × 1.5 V)', iec: '3LR12', uses: 'Classic European flat pocket flashlights & lanterns' },
+      '4R25':  { shape: 'pouch', dims: { t: 67, w: 67, l: 115 }, v: '6.0 V (4 × 1.5 V)', cap: '11,000–25,000 mAh', chem: 'Zinc-Carbon / Alkaline lantern', iec: '4R25 / PJ996', uses: 'Spring-top camping lanterns, road barricade flashers' },
+      'PJ996': { shape: 'pouch', dims: { t: 67, w: 67, l: 115 }, v: '6.0 V (4 × 1.5 V)', cap: '11,000–25,000 mAh', chem: 'Zinc-Carbon / Alkaline lantern', iec: '4R25', uses: 'Spring-top camping lanterns, road barricade flashers' }
+    };
+    if (specialBlocks[cleaned]) {
+      const b = specialBlocks[cleaned];
+      return {
+        code: cleaned,
+        formatBadge: 'IEC Multi-Cell Primary',
+        shape: b.shape,
+        dims: b.dims,
+        tokens: [{ chars: cleaned, role: 'Multi-Cell', val: b.v, color: TOK_COLORS.dim1, detail: `${cleaned} (${b.iec}): ${b.chem}, ${b.dims.t} × ${b.dims.w} × ${b.dims.l} mm.` }],
+        summary: `${article(cleaned)} ${cleaned} is a multi-cell primary battery pack (${b.dims.t} × ${b.dims.w} × ${b.dims.l} mm) outputting ${b.v}.`,
+        specs: {
+          standard: 'IEC 60086 Multi-Cell',
+          iecFormal: b.iec,
+          dimensions: `${b.dims.t} × ${b.dims.w} × ${b.dims.l} mm`,
+          volume: formatVolume(b.dims.t * b.dims.w * b.dims.l),
+          chemistry: b.chem,
+          voltage: b.v,
+          capacity: b.cap,
+          uses: b.uses
+        }
+      };
+    }
+
+    const stackedCyl = {
+      'A23':    { d: 10.3, h: 28.5, v: '12 V (8 × 1.5 V)', cap: '55 mAh', iec: '8LR932', chem: 'Alkaline (8 stacked button cells)', uses: 'Car alarms, garage door openers, RF key fobs' },
+      '23A':    { d: 10.3, h: 28.5, v: '12 V (8 × 1.5 V)', cap: '55 mAh', iec: '8LR932', chem: 'Alkaline (8 stacked button cells)', uses: 'Car alarms, garage door openers, RF key fobs' },
+      'MN21':   { d: 10.3, h: 28.5, v: '12 V (8 × 1.5 V)', cap: '55 mAh', iec: '8LR932', chem: 'Alkaline (8 stacked button cells)', uses: 'Car alarms, garage door openers, RF key fobs' },
+      '8LR932': { d: 10.3, h: 28.5, v: '12 V (8 × 1.5 V)', cap: '55 mAh', iec: '8LR932', chem: 'Alkaline (8 stacked button cells)', uses: 'Car alarms, garage door openers, RF key fobs' },
+      'A27':    { d: 8.0,  h: 28.2, v: '12 V (8 × 1.5 V)', cap: '22 mAh', iec: '8LR732', chem: 'Alkaline (8 stacked micro cells)', uses: 'Slim RF remotes, car key fobs, lighters' },
+      '27A':    { d: 8.0,  h: 28.2, v: '12 V (8 × 1.5 V)', cap: '22 mAh', iec: '8LR732', chem: 'Alkaline (8 stacked micro cells)', uses: 'Slim RF remotes, car key fobs' },
+      'MN27':   { d: 8.0,  h: 28.2, v: '12 V (8 × 1.5 V)', cap: '22 mAh', iec: '8LR732', chem: 'Alkaline (8 stacked micro cells)', uses: 'Slim RF remotes, car key fobs' },
+      '4LR44':  { d: 13.0, h: 25.2, v: '6.0 V (4 × 1.5 V)', cap: '150 mAh', iec: '4LR44', chem: 'Alkaline (4 × LR44 stacked)', uses: 'Dog bark collars, vintage SLR cameras (Canon AE-1), meters' },
+      'PX28A':  { d: 13.0, h: 25.2, v: '6.0 V (4 × 1.5 V)', cap: '150 mAh', iec: '4LR44', chem: 'Alkaline (4 × LR44 stacked)', uses: 'Vintage SLR cameras (Canon AE-1), collars, meters' },
+      'A544':   { d: 13.0, h: 25.2, v: '6.0 V (4 × 1.5 V)', cap: '150 mAh', iec: '4LR44', chem: 'Alkaline (4 × LR44 stacked)', uses: 'Vintage SLR cameras, collars, meters' },
+      'SC':     { d: 23.0, h: 43.0, v: '1.2 V nom', cap: '2,000–4,200 mAh', iec: 'HR23/43', chem: 'NiMH / NiCd (Sub-C)', uses: 'Cordless power tool packs, RC cars, emergency lights' },
+      'SUB-C':  { d: 23.0, h: 43.0, v: '1.2 V nom', cap: '2,000–4,200 mAh', iec: 'HR23/43', chem: 'NiMH / NiCd (Sub-C)', uses: 'Cordless power tool packs, RC cars, emergency lights' },
+      'SUBC':   { d: 23.0, h: 43.0, v: '1.2 V nom', cap: '2,000–4,200 mAh', iec: 'HR23/43', chem: 'NiMH / NiCd (Sub-C)', uses: 'Cordless power tool packs, RC cars, emergency lights' },
+      '1/2AA':  { d: 14.5, h: 25.2, v: '3.6 V (Li-SOCl₂) / 3.7 V (14250)', cap: '300–1,200 mAh', iec: 'ER14250 / 14250', chem: 'Half-AA footprint (check chemistry!)', uses: 'Memory backup (ER14250) or mini Li-ion lights (14250)' }
+    };
+    if (stackedCyl[cleaned]) {
+      const s = stackedCyl[cleaned];
+      return {
+        code: cleaned,
+        formatBadge: 'Specialty Cylindrical',
+        shape: 'cyl',
+        dims: { d: s.d, h: s.h },
+        tokens: [{ chars: cleaned, role: 'Size / Stack', val: s.v, color: TOK_COLORS.dim1, detail: `${cleaned} (IEC ${s.iec}): Ø ${s.d} × ${s.h} mm — ${s.chem}.`, dimKey: 'd' }],
+        summary: `${article(cleaned)} ${cleaned} is a cylindrical ${s.chem.toLowerCase()} cell measuring ${s.d} × ${s.h} mm (${s.v}).`,
+        specs: {
+          standard: 'IEC / ANSI Specialty',
+          iecFormal: s.iec,
+          dimensions: `Ø ${s.d.toFixed(1)} × ${s.h.toFixed(1)} mm`,
+          volume: formatVolume(Math.PI * (s.d / 2) ** 2 * s.h),
+          chemistry: s.chem,
+          voltage: s.v,
+          capacity: s.cap,
+          uses: s.uses
+        }
+      };
+    }
+
+    // ----------------------------------------------------------
+    // G. Household IEC 60086 & Watch/Hearing-Aid Button Aliases
+    // ----------------------------------------------------------
+    const aliasMap = {
+      'AAAA': 'LR61', 'LR8D425': 'LR61', 'E96': 'LR61',
+      'AAA': 'LR03', 'MN2400': 'LR03', 'E92': 'LR03', 'UM4': 'R03', 'UM-4': 'R03', 'FR10445': 'FR03',
+      'AA': 'LR6', 'MN1500': 'LR6', 'E91': 'LR6', 'UM3': 'R6', 'UM-3': 'R6', 'FR14505': 'FR6',
+      'N': 'LR1', 'E90': 'LR1', '910A': 'LR1', 'MN9100': 'LR1',
+      'C': 'LR14', 'MN1400': 'LR14', 'UM2': 'R14', 'UM-2': 'R14',
+      'D': 'LR20', 'MN1300': 'LR20', 'UM1': 'R20', 'UM-1': 'R20',
+      'AG13': 'LR44', 'A76': 'LR44', 'G13': 'LR44', '357': 'SR44', '303': 'SR44',
+      'AG3': 'LR41', '392': 'SR41', '384': 'SR41',
+      'AG10': 'LR54', '389': 'SR54', '390': 'SR54',
+      '377': 'SR626SW', '364': 'SR621SW', '371': 'SR920SW', '399': 'SR927W', '395': 'SR927SW', '317': 'SR516SW',
+      '675': 'PR44', '312': 'PR41', '13': 'PR48'
+    };
+
+    const normalizedHousehold = aliasMap[cleaned] || cleaned;
+    const hhMatch = normalizedHousehold.match(/^([LHFKSP]?)R(03|61|6|1|14|20|44|41|54|48|70)$/);
+    if (hhMatch) {
+      const chemLetter = hhMatch[1];
+      const sizeCode = hhMatch[2];
+      const chem = IEC_PRIMARY_CHEM[chemLetter];
+      const sz = HOUSEHOLD_SIZES[sizeCode];
+      const vol = Math.PI * (sz.d / 2) ** 2 * sz.h;
+      const isAliased = cleaned !== normalizedHousehold;
+      const tokens = [];
+      if (isAliased) {
+        tokens.push({
+          chars: cleaned,
+          role: 'Common Name',
+          val: `${sz.common} (${normalizedHousehold})`,
+          color: TOK_COLORS.dim1,
+          detail: `${cleaned} maps to IEC 60086 code ${normalizedHousehold} (${chem.short}, Round, Size ${sizeCode}).`,
+          dimKey: 'd'
+        });
+      } else {
+        if (chemLetter) {
+          tokens.push({
+            chars: chemLetter, role: 'Chemistry', val: chem.short, color: TOK_COLORS.chem1,
+            detail: `${chemLetter} = ${chem.name} (${chem.voltage} nominal${chem.rechargeable ? ', rechargeable' : ', disposable'}).`
+          });
+        }
+        tokens.push({ chars: 'R', role: 'Shape', val: 'Round', color: TOK_COLORS.shape, detail: 'R = Round cell (cylindrical or button under IEC 60086).' });
+        tokens.push({
+          chars: sizeCode, role: 'IEC Size', val: `${sz.common} (${sz.d}×${sz.h})`, color: TOK_COLORS.dim1,
+          detail: `IEC size number ${sizeCode} maps to ${sz.common}: Ø ${sz.d} × ${sz.h} mm.`, dimKey: 'd'
+        });
+      }
+      let note = null;
+      if (!chemLetter && !isAliased) {
+        note = 'No prefix before <strong>R</strong> means traditional <strong>Zinc-Carbon</strong> (1.5 V). Add <strong>L</strong> for Alkaline, <strong>H</strong> for NiMH, or <strong>F</strong> for Lithium 1.5 V (Energizer Ultimate Lithium).';
+      } else if (chemLetter === 'F' && (sizeCode === '6' || sizeCode === '03')) {
+        note = '<strong>Li-FeS₂ (FR6 / FR03)</strong> is a disposable 1.5 V primary lithium cell (e.g. Energizer Ultimate Lithium): ultra-light, leak-proof, 20-year shelf life, great in freezing temperatures.';
+      } else if (sz.common === 'AA' || sz.common === 'AAA') {
+        note = `Tip for flashlights: swap alkaline ${sz.common}s for <strong>NiMH (HR${sizeCode}, e.g. Eneloop)</strong> or <strong>Li-FeS₂ (FR${sizeCode})</strong> to prevent destructive alkaline leaks.`;
+      }
+      return attachMods({
+        code: cleaned,
+        formatBadge: sz.isCoin ? 'IEC 60086 Button Cell' : 'IEC 60086 Standard',
+        shape: sz.isCoin ? 'coin' : 'cyl',
+        dims: { d: sz.d, h: sz.h },
+        tokens,
+        summary: `${article(cleaned)} ${cleaned} is a standard ${sz.common} ${chem.short.toLowerCase()} ${sz.isCoin ? 'button' : 'cylindrical'} cell (${sz.d} mm diameter × ${sz.h} mm ${sz.isCoin ? 'thick' : 'long'}, ${chem.voltage}).`,
+        specs: {
+          standard: chem.rechargeable ? 'IEC 61951 (Rechargeable)' : 'IEC 60086 (Primary)',
+          iecFormal: normalizedHousehold,
+          dimensions: `Ø ${sz.d.toFixed(1)} × ${sz.h.toFixed(1)} mm`,
+          volume: formatVolume(vol, false, sz.common === 'AA'),
+          chemistry: chem.name,
+          voltage: chem.voltage.includes('nom') ? chem.voltage : `${chem.voltage} nominal`,
+          capacity: sz.cap,
+          uses: sz.uses
+        },
+        note
+      });
+    }
+
+    // ----------------------------------------------------------
+    // H. IEC 61960 Formal Slash Notation (ICR19/66, INR22/71, ICP5/34/50)
+    // ----------------------------------------------------------
+    const slashMatch = cleaned.match(/^([IL])([CNMFV])([RP])(\d{1,2})\/(\d{2,3})(?:\/(\d{2,3}))?$/);
+    if (slashMatch) {
+      const [, anode, cathode, shapeCode, n1, n2, n3] = slashMatch;
+      const aInfo = ANODE_61960[anode];
+      const cInfo = CATHODE_61960[cathode];
+      const sInfo = SHAPE_61960[shapeCode];
+
+      if (shapeCode === 'R' && !n3) {
+        const dMax = parseInt(n1, 10), hMax = parseInt(n2, 10);
+        const approxKey = `${dMax - 1}${hMax - 1}0`;
+        const known = KNOWN_CYL[approxKey];
+        const vol = Math.PI * (dMax / 2) ** 2 * hMax;
+        const tokens = [
+          { chars: anode, role: 'Anode', val: aInfo.short, color: TOK_COLORS.chem1, detail: `${anode} = ${aInfo.name}.` },
+          { chars: cathode, role: 'Cathode', val: cInfo.short, color: TOK_COLORS.chem2, detail: `${cathode} = ${cInfo.name}. ${cInfo.desc}` },
+          { chars: shapeCode, role: 'Shape', val: sInfo.short, color: TOK_COLORS.shape, detail: `${shapeCode} = ${sInfo.name}.` },
+          { chars: n1, role: 'Max Dia', val: `≤ ${dMax} mm`, color: TOK_COLORS.dim1, detail: `Maximum diameter rounded up to the next whole mm (≤ ${dMax} mm).`, dimKey: 'd' },
+          { sep: '/' },
+          { chars: n2, role: 'Max Len', val: `≤ ${hMax} mm`, color: TOK_COLORS.dim2, detail: `Maximum height rounded up to the next whole mm (≤ ${hMax} mm).`, dimKey: 'h' }
+        ];
+        return attachMods({
+          code: cleaned,
+          formatBadge: 'IEC 61960 Formal',
+          shape: 'cyl',
+          dims: { d: dMax, h: hMax },
+          tokens,
+          summary: `${cleaned} is the formal IEC 61960 code for a cylindrical ${cInfo.short} Li-ion cell up to ${dMax} mm wide by ${hMax} mm tall${known ? ` — the official label for a ${approxKey}` : ''}.`,
+          specs: {
+            standard: 'IEC 61960 (Official slash format)',
+            iecFormal: known ? `Commonly ${approxKey}` : cleaned,
+            dimensions: `Ø ≤ ${dMax} × ≤ ${hMax} mm`,
+            volume: formatVolume(vol, approxKey === '18650'),
+            chemistry: `${aInfo.short} · ${cInfo.name}`,
+            voltage: cInfo.voltage,
+            capacity: known ? known.cap : 'Varies by manufacturer',
+            uses: known ? known.uses : 'Rechargeable Li-ion packs & flashlights'
+          },
+          note: `IEC 61960 rounds real max dimensions <strong>up</strong> to the next mm — so an <strong>18650</strong> becomes <strong>19/66</strong> and a <strong>21700</strong> becomes <strong>22/71</strong>.`
+        });
+      }
+
+      if (shapeCode === 'P' && n3) {
+        const t = parseInt(n1, 10), w = parseInt(n2, 10), l = parseInt(n3, 10);
+        const tokens = [
+          { chars: anode, role: 'Anode', val: aInfo.short, color: TOK_COLORS.chem1, detail: `${anode} = ${aInfo.name}.` },
+          { chars: cathode, role: 'Cathode', val: cInfo.short, color: TOK_COLORS.chem2, detail: `${cathode} = ${cInfo.name}.` },
+          { chars: shapeCode, role: 'Shape', val: sInfo.short, color: TOK_COLORS.shape, detail: `${shapeCode} = Prismatic or pouch cell.` },
+          { chars: n1, role: 'Max Thick', val: `≤ ${t} mm`, color: TOK_COLORS.shape, detail: `Maximum thickness ≤ ${t} mm.`, dimKey: 't' },
+          { sep: '/' },
+          { chars: n2, role: 'Max Width', val: `≤ ${w} mm`, color: TOK_COLORS.dim1, detail: `Maximum width ≤ ${w} mm.`, dimKey: 'w' },
+          { sep: '/' },
+          { chars: n3, role: 'Max Len', val: `≤ ${l} mm`, color: TOK_COLORS.dim2, detail: `Maximum length ≤ ${l} mm.`, dimKey: 'l' }
+        ];
+        return {
+          code: cleaned,
+          formatBadge: 'IEC 61960 Prismatic',
+          shape: 'pouch',
+          dims: { t, w, l },
+          tokens,
+          summary: `${cleaned} is a formal IEC 61960 prismatic ${cInfo.short} Li-ion cell up to ${t} mm thick × ${w} mm wide × ${l} mm long.`,
+          specs: {
+            standard: 'IEC 61960 (Prismatic)',
+            iecFormal: cleaned,
+            dimensions: `≤ ${t} × ≤ ${w} × ≤ ${l} mm`,
+            volume: formatVolume(t * w * l),
+            chemistry: `${aInfo.short} · ${cInfo.name}`,
+            voltage: cInfo.voltage,
+            capacity: 'Varies by manufacturer',
+            uses: 'Phones, flat flashlights (Nitecore EDC / Wuben X), wearables'
+          }
+        };
+      }
+    }
+
+    // ----------------------------------------------------------
+    // I. Coin & Watch Cells (CR2032, BR2032, LIR2032, ML2032, VL2020, SR626SW)
+    // ----------------------------------------------------------
+    const coinTarget = aliasMap[cleaned] || cleaned;
+    const coinMatch = coinTarget.match(/^(CR|BR|LIR|ML|VL|SR|LR|PR)(\d{3,4})([A-Z]{0,2})$/);
+    if (coinMatch) {
+      const [, prefix, digits, suffix] = coinMatch;
+      const chemKey = prefix.length === 2 && prefix.endsWith('R') ? prefix[0] : prefix;
+      const chem = IEC_PRIMARY_CHEM[chemKey] || IEC_PRIMARY_CHEM['C'];
+      const known = KNOWN_COINS[digits];
+      let d, h, dStr, hStr;
+      if (digits.length === 4) {
+        dStr = digits.slice(0, 2);
+        hStr = digits.slice(2, 4);
+        d = known ? known.d : parseInt(dStr, 10);
+        h = parseInt(hStr, 10) / 10;
+      } else {
+        dStr = digits.slice(0, 1);
+        hStr = digits.slice(1, 3);
+        const sDiaMap = { '4': 4.8, '5': 5.8, '6': 6.8, '7': 7.9, '9': 9.5 };
+        d = known ? known.d : (sDiaMap[dStr] || parseInt(dStr, 10));
+        h = parseInt(hStr, 10) / 10;
+      }
+      if (d >= 4 && d <= 32 && h >= 1.0 && h <= 12.0) {
+        const vol = Math.PI * (d / 2) ** 2 * h;
+        const tokens = [];
+        if (prefix.length === 2 && prefix.endsWith('R')) {
+          tokens.push({ chars: prefix[0], role: 'Chemistry', val: chem.short, color: TOK_COLORS.chem1, detail: `${prefix[0]} = ${chem.name} (${chem.voltage} nominal).` });
+          tokens.push({ chars: 'R', role: 'Shape', val: 'Round', color: TOK_COLORS.shape, detail: 'R = Round coin / button cell.' });
+        } else {
+          tokens.push({ chars: prefix, role: 'Chemistry', val: chem.short, color: TOK_COLORS.chem1, detail: `${prefix} = ${chem.name} (${chem.voltage}${chem.rechargeable ? ', rechargeable' : ''}).` });
+        }
+        tokens.push({ chars: dStr, role: 'Diameter', val: `${d} mm`, color: TOK_COLORS.dim1, detail: `Diameter ≈ ${d} mm${d !== parseInt(dStr, 10) ? ` (truncated to ${dStr} in the code)` : ''}.`, dimKey: 'd' });
+        tokens.push({ chars: hStr, role: 'Thickness', val: `${h.toFixed(1)} mm`, color: TOK_COLORS.dim2, detail: `Thickness in tenths of a millimeter: ${hStr} = ${h.toFixed(1)} mm.`, dimKey: 'h' });
+        if (suffix) {
+          const sufMap = { SW: 'Silver oxide, NaOH electrolyte (low-drain watches)', W: 'Silver oxide, KOH electrolyte (high-drain watches)', H: 'High-capacity variant' };
+          tokens.push({ chars: suffix, role: 'Variant', val: suffix, color: TOK_COLORS.extra, detail: sufMap[suffix] || `Manufacturer suffix "${suffix}".` });
+        }
+        const isLir = prefix === 'LIR';
+        return {
+          code: cleaned,
+          formatBadge: isLir ? 'Rechargeable Coin Cell' : 'IEC 60086 Coin Cell',
+          shape: 'coin',
+          dims: { d, h },
+          tokens,
+          summary: `${article(cleaned)} ${cleaned}${cleaned !== coinTarget ? ` (${coinTarget})` : ''} is a ${chem.rechargeable ? 'rechargeable' : 'disposable'} ${chem.short} coin cell measuring ${d} mm wide by ${h.toFixed(1)} mm thick (${chem.voltage}).`,
+          specs: {
+            standard: isLir ? 'Industry Li-ion Coin' : 'IEC 60086 (Coin / Button)',
+            iecFormal: prefix + digits + suffix,
+            dimensions: `Ø ${d.toFixed(1)} × ${h.toFixed(1)} mm`,
+            volume: formatVolume(vol),
+            chemistry: chem.name,
+            voltage: chem.voltage.includes('nom') ? chem.voltage : `${chem.voltage} nominal`,
+            capacity: isLir ? '~40–45 mAh (rechargeable)' : (known ? known.cap : 'Varies by size'),
+            uses: known ? known.uses : 'Watches, key fobs, optics, sensors, backup memory'
+          },
+          warning: isLir
+            ? '<strong>Voltage &amp; DS3231 warning:</strong> LIR cells run at 3.6 V (4.2 V charged) vs 3.0 V for CR coin cells. Cheap DS3231 RTC boards include a charging diode expecting LIR2032 — remove that diode/resistor if you swap in a non-rechargeable CR2032.'
+            : null,
+          note: !isLir
+            ? (digits === '2032'
+              ? `Coin codes encode thickness in <strong>tenths of a mm</strong> (<strong>32</strong> = 3.2 mm). Embedded tip: on cheap DS3231 RTC modules, cut the trickle-charge diode trace before inserting a disposable CR2032.`
+              : `Coin codes encode thickness in <strong>tenths of a millimeter</strong> — so <strong>${hStr}</strong> means <strong>${h.toFixed(1)} mm</strong>.`)
+            : null
+        };
+      }
+    }
+
+    // ----------------------------------------------------------
+    // J. 6-digit / 7-digit LiPo Pouch Cells (603450, 103450, 102540, 1260110, LP-803040, 103450-2000mAh, ICP603450)
+    // ----------------------------------------------------------
+    const pouchMatch = cleaned.match(/^(ICP|INP|IMP|IFP|LP|PL|LIP|LIPO)?-?(\d{2})(\d{2})(\d{2,3})(?:[-_]?(\d{2,5})(?:MAH)?)?$/);
+    if (pouchMatch) {
+      const [, prefix, tStr, wStr, lStr, capHint] = pouchMatch;
+      const tRaw = parseInt(tStr, 10);
+      const w = parseInt(wStr, 10);
+      const l = parseInt(lStr, 10);
+      const tIsTenths = tRaw >= 25 || (tRaw >= 15 && tRaw > w * 0.65);
+      const t = tIsTenths ? tRaw / 10 : tRaw;
+      if (t >= 1.5 && t <= 24 && w >= 10 && w <= 150 && l >= 15 && l <= 250) {
+        const vol = t * w * l;
+        const sizeKey6 = tStr + wStr + lStr;
+        const knownPouch = KNOWN_POUCH[sizeKey6];
+        const tokens = [];
+        let chemName = 'Lithium Polymer / Li-ion (pouch)';
+        let voltage = '3.7 V nom (4.2 V max)';
+        if (prefix) {
+          if (/^I[CNMF]P$/.test(prefix)) {
+            const c = CATHODE_61960[prefix[1]];
+            chemName = `Li-ion Pouch · ${c.name}`;
+            voltage = c.voltage;
+            tokens.push({ chars: 'I', role: 'Anode', val: 'Li-ion', color: TOK_COLORS.chem1, detail: 'I = Lithium-ion intercalation anode.' });
+            tokens.push({ chars: prefix[1], role: 'Cathode', val: c.short, color: TOK_COLORS.chem2, detail: `${prefix[1]} = ${c.name}.` });
+            tokens.push({ chars: 'P', role: 'Shape', val: 'Pouch', color: TOK_COLORS.shape, detail: 'P = Prismatic / soft foil pouch cell.' });
+          } else {
+            tokens.push({ chars: prefix, role: 'Type', val: 'LiPo Pouch', color: TOK_COLORS.chem1, detail: `${prefix} = Lithium-ion polymer soft pouch cell.` });
+          }
+        }
+        tokens.push({
+          chars: tStr, role: 'Thickness', val: `${t.toFixed(1)} mm`, color: TOK_COLORS.shape,
+          detail: tIsTenths ? `Thickness in tenths of a mm: ${tStr} = ${t.toFixed(1)} mm.` : `Thickness in whole millimeters: ${tStr} = ${t.toFixed(1)} mm.`,
+          dimKey: 't'
+        });
+        tokens.push({ chars: wStr, role: 'Width', val: `${w} mm`, color: TOK_COLORS.dim1, detail: `Cell body width: ${w} mm.`, dimKey: 'w' });
+        tokens.push({ chars: lStr, role: 'Length', val: `${l} mm`, color: TOK_COLORS.dim2, detail: `Cell body length: ${l} mm (add ~2–3 mm for PCM & foil seam).`, dimKey: 'l' });
+        if (capHint) {
+          tokens.push({ chars: capHint, role: 'Capacity', val: `${Number(capHint).toLocaleString()} mAh`, color: TOK_COLORS.extra, detail: `Labeled rated capacity: ${Number(capHint).toLocaleString()} mAh.` });
+        }
+        const estCap = Math.round((vol * 0.11) / 50) * 50;
+        const capDisplay = capHint
+          ? `${Number(capHint).toLocaleString()} mAh`
+          : (knownPouch ? knownPouch.cap : (estCap >= 100 ? `~${estCap.toLocaleString()} mAh (est.)` : 'Varies by design'));
+        return {
+          code: cleaned,
+          formatBadge: lStr.length === 3 ? '7-Digit LiPo Pouch' : '6-Digit LiPo Pouch',
+          shape: 'pouch',
+          dims: { t, w, l },
+          tokens,
+          summary: `${article(cleaned)} ${cleaned} is a flat lithium-polymer pouch cell measuring ${t.toFixed(1)} mm thick × ${w} mm wide × ${l} mm long (${capDisplay}).`,
+          specs: {
+            standard: `Industry ${lStr.length === 3 ? '7' : '6'}-Digit Pouch (TT-WW-${lStr.length === 3 ? 'LLL' : 'LL'})`,
+            iecFormal: `ICP${Math.ceil(t)}/${w}/${l}`,
+            dimensions: `${t.toFixed(1)} × ${w} × ${l} mm`,
+            volume: formatVolume(vol),
+            chemistry: chemName,
+            voltage,
+            capacity: capDisplay,
+            uses: knownPouch ? knownPouch.uses : 'ESP32 / Meshtastic nodes, Adafruit Feather, wearables, flat flashlights'
+          },
+          warning: '<strong>ESP32 / Meshtastic polarity check:</strong> Always verify JST-PH 2.0 or MX 1.25 red/black wire polarity before plugging into a board — Heltec, LilyGO, RAK, and generic Amazon pouches do not all share the same pinout.'
+        };
+      }
+    }
+
+    // ----------------------------------------------------------
+    // K. Standalone Enthusiast Cell Model Lookup (e.g. "P50B", "RH60", "50PL", "JP40", "H10", "30Q", "VTC6", "M11")
+    // ----------------------------------------------------------
+    const directModelKey = cleaned.replace(/[-_]/g, '');
+    if (CELL_MODELS[directModelKey] && directModelKey !== 'B') {
+      const m = CELL_MODELS[directModelKey];
+      const synth = m.prefix === 'US' ? `US${m.size}${directModelKey}` : `${m.prefix}${m.size}-${directModelKey}`;
+      const res = decodeBattery(synth);
+      if (res && !res.unrecognized) {
+        res.code = brandPrefix ? `${brandPrefix} ${cleaned}` : cleaned;
+        return attachMods(res);
+      }
+    }
+
+    // ----------------------------------------------------------
+    // L. Standalone Chemistry Lookup (INR, IMR, ICR, IFR, LFP, NMC, NCA, LTO, LiPo, LiHV, NiMH...)
+    // ----------------------------------------------------------
+    const chemLookupKey = cleaned.replace(/[^A-Z0-9]/g, '');
+    if (STANDALONE_CHEM[chemLookupKey]) {
+      const ch = STANDALONE_CHEM[chemLookupKey];
+      return {
+        code: cleaned,
+        formatBadge: 'Battery Chemistry',
+        shape: 'chem',
+        dims: { code: cleaned, v: ch.v },
+        tokens: ch.tokens.map(([chars, role, val, color]) => ({
+          chars, role, val, color, detail: `${chars} — ${val}. ${ch.desc}`
+        })),
+        summary: `${ch.title}: ${ch.desc}`,
+        specs: {
+          standard: 'Electrochemical Chemistry Code',
+          iecFormal: chemLookupKey,
+          dimensions: 'Applies to multiple cell sizes',
+          volume: 'Depends on cell format',
+          chemistry: ch.title,
+          voltage: ch.v,
+          capacity: 'Depends on cell size',
+          uses: ch.desc
+        },
+        note: 'Combine chemistry prefixes with a size code (e.g. <strong>INR21700</strong>, <strong>IFR32700</strong>, <strong>IMR18350</strong>) to decode exact dimensions.'
+      };
+    }
+
+    // ----------------------------------------------------------
+    // M. Cylindrical Li-ion / LFP / LTO 5-digit & 4-digit (with IEC, LTO, BAK, Lishen, Sony, Panasonic prefixes & model suffixes)
+    // Examples: 21700, INR21700-RH60, INR21700/50PL, IFR18650, LTO18650, 66160, N21700CG-50, LR2170LA, NCR18650GA, US18650VTC6, 46950
+    // ----------------------------------------------------------
+    const cylMatch = cleaned.match(
+      /^(INR|ICR|IMR|IFR|IVR|NCR|LFP|LTO|NMC|NCA|LCO|UR|US|CGR|LR|N)?(\d{4,5})(?:[-_/]([A-Z0-9-]{1,10})|([A-Z][A-Z0-9-]{0,9}))?$/
+    );
+    if (cylMatch) {
+      const [, prefix = '', digits, sufDelim = '', sufAlpha = ''] = cylMatch;
+      const suffix = sufDelim || sufAlpha;
+      let dStr, hStr, trailZero = '', d, h, is4DigitShorthand = false, isLong5 = false;
+
+      if (digits.length === 5) {
+        const knownLong = KNOWN_CYL[digits]?.longFormat;
+        const first2 = parseInt(digits.slice(0, 2), 10);
+        const last3 = parseInt(digits.slice(2), 10);
+        if (knownLong || (first2 >= 30 && last3 >= 100 && last3 <= 199 && !digits.endsWith('0'))) {
+          dStr = digits.slice(0, 2);
+          hStr = digits.slice(2);
+          d = first2;
+          h = last3;
+          isLong5 = true;
+        } else if (digits.endsWith('0')) {
+          dStr = digits.slice(0, 2);
+          hStr = digits.slice(2, 4);
+          trailZero = '0';
+          d = first2;
+          h = parseInt(hStr, 10);
+        } else {
+          dStr = digits.slice(0, 2);
+          hStr = digits.slice(2, 5);
+          d = first2;
+          h = parseInt(hStr, 10) / 10;
+        }
+      } else if (digits.length === 4) {
+        if (!prefix && KNOWN_COINS[digits]) {
+          return decodeBattery('CR' + digits);
+        }
+        dStr = digits.slice(0, 2);
+        hStr = digits.slice(2, 4);
+        d = parseInt(dStr, 10);
+        h = parseInt(hStr, 10);
+        is4DigitShorthand = true;
+      }
+
+      if (d >= 10 && d <= 70 && h >= 15 && h <= 200) {
+        const lookupKey = is4DigitShorthand
+          ? (KNOWN_CYL[digits] ? digits : (KNOWN_CYL[digits + '0'] ? digits + '0' : digits))
+          : (KNOWN_CYL[digits] ? digits : (KNOWN_CYL[digits.slice(0, 4)] ? digits.slice(0, 4) : digits));
+        const known = KNOWN_CYL[lookupKey] || KNOWN_CYL[digits];
+        const model = lookupCellModel(suffix, lookupKey === '4680' ? '4680' : `${d}${Math.round(h)}0`);
+        const vol = Math.PI * (d / 2) ** 2 * h;
+        const tokens = [];
+
+        const isLto = prefix === 'LTO' || known?.defaultChem === 'LTO';
+        const isLfp = !isLto && (prefix === 'IFR' || prefix === 'LFP' || known?.defaultChem === 'LFP');
+
+        let chemName = isLto
+          ? 'Lithium Titanate (LTO)'
+          : isLfp
+          ? 'Lithium Iron Phosphate (LiFePO₄)'
+          : 'Lithium-ion (NMC / NCA typical)';
+        let voltage = isLto
+          ? '2.3–2.4 V nom (2.8 V max)'
+          : isLfp
+          ? '3.2 V nom (3.65 V max)'
+          : '3.6–3.7 V nom (4.2 V max)';
+        let iecPrefix = isLto ? 'LTO' : (isLfp ? 'IFR' : 'INR');
+
+        if (prefix) {
+          if (/^I[CNMFV]R$/.test(prefix)) {
+            const c = CATHODE_61960[prefix[1]];
+            chemName = `Li-ion · ${c.name}`;
+            voltage = c.voltage;
+            iecPrefix = prefix;
+            tokens.push({ chars: 'I', role: 'Anode', val: 'Li-ion', color: TOK_COLORS.chem1, detail: 'I = Lithium-ion intercalation anode (IEC 61960).' });
+            tokens.push({ chars: prefix[1], role: 'Cathode', val: c.short, color: TOK_COLORS.chem2, detail: `${prefix[1]} = ${c.name}. ${c.desc}` });
+            tokens.push({ chars: 'R', role: 'Shape', val: 'Round', color: TOK_COLORS.shape, detail: 'R = Round (cylindrical) metal can.' });
+          } else if (prefix === 'NCR') {
+            chemName = 'Panasonic / Sanyo NCA (LiNiCoAlO₂)';
+            voltage = '3.6 V nom (4.2 V max)';
+            iecPrefix = 'INR';
+            tokens.push({ chars: 'NCR', role: 'Chemistry', val: 'NCA Li-ion', color: TOK_COLORS.chem1, detail: 'NCR = Panasonic/Sanyo designation for high-energy Nickel-Cobalt-Aluminum (NCA) cylindrical cells.' });
+          } else if (prefix === 'LFP') {
+            chemName = 'Lithium Iron Phosphate (LiFePO₄)';
+            voltage = '3.2 V nom (3.65 V max)';
+            iecPrefix = 'IFR';
+            tokens.push({ chars: 'LFP', role: 'Chemistry', val: 'LiFePO₄', color: TOK_COLORS.chem1, detail: 'LFP = Lithium Iron Phosphate (3.2 V nom, direct-to-3.3 V ESP32 friendly, 2,000+ cycles).' });
+          } else if (prefix === 'LTO') {
+            chemName = 'Lithium Titanate (LTO)';
+            voltage = '2.3–2.4 V nom (2.8 V max)';
+            iecPrefix = 'LTO';
+            tokens.push({ chars: 'LTO', role: 'Chemistry', val: 'Li-Titanate', color: TOK_COLORS.chem1, detail: 'LTO = Lithium Titanate (2.3–2.4 V, charges safely down to −30 °C — ideal for freezing-climate solar Meshtastic/IoT nodes).' });
+          } else if (prefix === 'NMC' || prefix === 'NCA' || prefix === 'LCO') {
+            chemName = `Lithium-ion (${prefix})`;
+            tokens.push({ chars: prefix, role: 'Chemistry', val: prefix, color: TOK_COLORS.chem1, detail: `${prefix} cathode lithium-ion chemistry (3.6–3.7 V nom).` });
+          } else if (prefix === 'N') {
+            chemName = 'BAK Li-ion (NMC)';
+            tokens.push({ chars: 'N', role: 'Series', val: 'BAK NMC', color: TOK_COLORS.chem1, detail: 'N = BAK cylindrical NMC lithium-ion prefix (e.g. N21700CG-50).' });
+          } else if (prefix === 'LR') {
+            chemName = 'Lishen Li-ion (Cylindrical)';
+            tokens.push({ chars: 'LR', role: 'Series', val: 'Lishen Round', color: TOK_COLORS.chem1, detail: 'LR = Lishen cylindrical Li-ion prefix (e.g. LR2170LA / LR2170SF).' });
+          } else if (prefix === 'US' || prefix === 'UR' || prefix === 'CGR') {
+            const brandMap = { US: 'Murata / Sony', UR: 'Sanyo / Panasonic', CGR: 'Panasonic (Cobalt)' };
+            tokens.push({ chars: prefix, role: 'Series', val: brandMap[prefix], color: TOK_COLORS.chem1, detail: `${prefix} = Manufacturer series prefix (${brandMap[prefix]}).` });
+          }
+        }
+
+        tokens.push({ chars: dStr, role: 'Diameter', val: `${d} mm`, color: TOK_COLORS.dim1, detail: `First two digits = nominal cell diameter: ${d} mm.`, dimKey: 'd' });
+        tokens.push({
+          chars: hStr, role: 'Length', val: `${Number.isInteger(h) ? h : h.toFixed(1)} mm`, color: TOK_COLORS.dim2,
+          detail: isLong5
+            ? `Remaining three digits = cell length: ${h} mm (≥100 mm format).`
+            : (!trailZero && digits.length === 5)
+            ? `Remaining three digits = length in tenths of a mm: ${hStr} = ${h.toFixed(1)} mm.`
+            : `Next two digits = nominal cell length: ${h} mm.`,
+          dimKey: 'h'
+        });
+
+        if (trailZero) {
+          tokens.push({
+            chars: '0', role: 'Shape / .0', val: 'Cylindrical', color: TOK_COLORS.shape,
+            detail: `Widely read as "cylindrical (round) cell"; technically also traces back to coding length in tenths of a mm (${hStr}0 = ${h}.0 mm).`
+          });
+        }
+
+        if (suffix) {
+          tokens.push({
+            chars: suffix, role: 'Model', val: model ? `${model.maker}` : suffix, color: TOK_COLORS.extra,
+            detail: model
+              ? `${model.maker} ${suffix}: ${model.cap}, ${model.cdr} CDR, IR ${model.ir}. ${model.driver}.`
+              : `Manufacturer model / grade code "${suffix}" (identifies capacity & continuous discharge rating).`
+          });
+        }
+
+        const formalIec = known?.iec || `${iecPrefix}${Math.ceil(d) + (Number.isInteger(d) ? 1 : 0)}/${Math.ceil(h) + (Number.isInteger(h) ? 1 : 0)}`;
+        const is18650 = d === 18 && h === 65;
+        const relPhrase = is18650 ? `the classic benchmark cylindrical Li-ion cell (~2.0× the volume of a AA)` : formatRelativePct(vol);
+
+        const defaultNote = model
+          ? `<strong>${model.maker} ${suffix}</strong> — ${model.driver}.`
+          : isLto
+          ? `<strong>LTO (2.3–2.4 V)</strong> charges safely down to <strong>−30 °C</strong> with 15,000+ cycles — popular for winter solar Meshtastic/ESP32 nodes (needs an LTO charger; never charge to 4.2 V).`
+          : isLfp
+          ? `<strong>ESP32 / Embedded tip:</strong> LiFePO₄'s flat <strong>3.2 V</strong> curve can power 3.3 V MCUs (ESP32, nRF52, LoRa) directly without LDO loss. Always use a <strong>3.65 V LiFePO₄</strong> charger, and avoid charging below 0 °C.`
+          : trailZero
+          ? `The trailing <strong>0</strong> is commonly read as "cylindrical", and originates from encoding length in tenths of a mm (<strong>${hStr}0</strong> = ${h}.0 mm). Under formal IEC 61960, max dimensions round up (<strong>${formalIec}</strong>).`
+          : is4DigitShorthand
+          ? `4-digit shorthand drops the trailing 0 — <strong>${digits}</strong> means <strong>${d} mm</strong> diameter × <strong>${h} mm</strong> length (same as ${digits}0).`
+          : null;
+
+        return attachMods({
+          code: cleaned,
+          formatBadge: model ? `${model.maker} ${d}${Math.round(h)}0` : (isLto ? 'Cylindrical LTO' : isLfp ? 'Cylindrical LiFePO₄' : (is4DigitShorthand ? '4-Digit Cylindrical' : (prefix ? 'IEC / Cylindrical Li-ion' : '5-Digit Cylindrical'))),
+          shape: 'cyl',
+          dims: { d, h },
+          tokens,
+          summary: `${article(cleaned)} ${cleaned} is a${model ? ` ${model.maker}` : ''} cylindrical ${isLto ? 'Lithium Titanate (LTO)' : isLfp ? 'LiFePO₄' : 'lithium-ion'} cell (${d} × ${Number.isInteger(h) ? h : h.toFixed(1)} mm)${model ? ` rated at ${model.cap} and ${model.cdr} CDR` : ` — ${relPhrase}`}.`,
+          specs: {
+            standard: is4DigitShorthand ? 'Industry 4-digit shorthand' : 'Industry 5-digit cylindrical',
+            iecFormal: formalIec,
+            dimensions: `Ø ${d.toFixed(1)} × ${h.toFixed(1)} mm`,
+            volume: formatVolume(vol, is18650),
+            chemistry: chemName,
+            voltage,
+            capacity: model
+              ? model.cap
+              : (isLto && known?.defaultChem !== 'LTO'
+                ? 'Lower than NMC (~40–50% cap, e.g. ~1,300–1,500 mAh for 18650)'
+                : isLfp && known?.defaultChem !== 'LFP'
+                ? 'Lower than NMC (~50–65% cap, e.g. ~1,100–1,800 mAh for 18650)'
+                : (known ? known.cap : 'Varies by cell & chemistry')),
+            cdr: model ? `${model.cdr} · IR ${model.ir}` : null,
+            uses: known ? known.uses : 'Custom cylindrical packs, flashlights & solar IoT'
+          },
+          warning: known?.warning || null,
+          note: known?.note || defaultNote
+        });
+      }
+    }
+
+    return { unrecognized: true, code: cleaned };
+  }
+
+  // ============================================================
+  // 6. SVG BLUEPRINT RENDERER (Standard fill-opacity for universal browser support)
+  // ============================================================
+  function renderBlueprintSVG(res, focusedDim) {
+    const svgClass = focusedDim ? 'svg-has-focus' : '';
+
+    if (res.shape === 'cyl') {
+      const { d, h } = res.dims;
+      const is18650 = Math.abs(d - 18) < 1.1 && Math.abs(h - 65) < 1.5;
+      const isAA = Math.abs(d - 14.5) < 0.8 && Math.abs(h - 50.5) < 1.2;
+      const ref = is18650
+        ? { label: 'AA', d: 14.5, h: 50.5 }
+        : isAA
+        ? { label: '18650', d: 18, h: 65 }
+        : { label: '18650', d: 18, h: 65 };
+
+      const maxH = Math.max(h, ref.h);
+      const maxTotalW = d + ref.d + 22;
+      const pxPerMm = Math.min(140 / maxH, 190 / maxTotalW, 2.6);
+
+      const cw = Math.max(14, d * pxPerMm);
+      const ch = Math.max(22, h * pxPerMm);
+      const rw = Math.max(12, ref.d * pxPerMm);
+      const rh = Math.max(22, ref.h * pxPerMm);
+
+      const baseY = 178;
+      const cx = 136;
+      const x1 = cx - cw / 2;
+      const y1 = baseY - ch;
+      const capW = Math.max(6, cw * 0.42);
+      const capH = Math.max(3, Math.min(6, ch * 0.05));
+
+      const refCx = Math.max(cx + cw / 2 + 54, 246);
+      const rx1 = refCx - rw / 2;
+      const ry1 = baseY - rh;
+      const rCapW = Math.max(5, rw * 0.42);
+      const rCapH = Math.max(2.5, Math.min(5, rh * 0.045));
+
+      const dimX = x1 - 24;
+      const dimY = y1 - 20;
+      const dLabel = `${Number.isInteger(d) ? d : d.toFixed(1)} mm`;
+      const hLabel = `${Number.isInteger(h) ? h : h.toFixed(1)} mm`;
+
+      return {
+        ratioText: `Scale: ${pxPerMm.toFixed(1)} px/mm`,
+        captionLeft: `Solid: ${res.code} (${dLabel} × ${hLabel})`,
+        captionRight: `Dashed ref: ${ref.label} (${ref.d} × ${ref.h} mm)`,
+        svg: `
+          <svg viewBox="0 0 330 212" class="${svgClass}" role="img" aria-label="Technical diagram of ${res.code} compared to ${ref.label}">
+            <defs>
+              <linearGradient id="cellGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="var(--chart-1)" stop-opacity="0.22" />
+                <stop offset="32%" stop-color="var(--chart-1)" stop-opacity="0.06" />
+                <stop offset="72%" stop-color="var(--chart-1)" stop-opacity="0.14" />
+                <stop offset="100%" stop-color="var(--chart-1)" stop-opacity="0.28" />
+              </linearGradient>
+            </defs>
+
+            <line x1="20" y1="${baseY}" x2="310" y2="${baseY}" stroke="var(--border)" stroke-width="1" />
+
+            <rect x="${cx - capW / 2}" y="${y1 - capH}" width="${capW}" height="${capH + 1}" rx="1.5"
+              fill="var(--muted-foreground)" fill-opacity="0.35" stroke="var(--foreground)" stroke-width="1.2" />
+            <rect x="${x1}" y="${y1}" width="${cw}" height="${ch}" rx="${Math.min(5, cw * 0.14)}"
+              fill="url(#cellGrad)" stroke="var(--foreground)" stroke-width="1.6" />
+            <line x1="${x1 + 1.5}" y1="${y1 + Math.max(5, ch * 0.09)}" x2="${x1 + cw - 1.5}" y2="${y1 + Math.max(5, ch * 0.09)}"
+              stroke="var(--foreground)" stroke-opacity="0.28" stroke-width="1" />
+            <text x="${cx}" y="${y1 + Math.min(22, Math.max(13, ch * 0.28))}" text-anchor="middle" font-family="var(--font-mono)"
+              font-size="11" font-weight="700" fill="var(--foreground)" fill-opacity="0.7">+</text>
+            <text x="${cx}" y="${baseY + 18}" text-anchor="middle" font-family="var(--font-mono)"
+              font-size="11" font-weight="700" fill="var(--foreground)">${res.code}</text>
+
+            <g class="dim-group ${focusedDim === 'd' ? 'is-focused' : ''}">
+              <line x1="${x1}" y1="${y1 - 4}" x2="${x1}" y2="${dimY - 3}" stroke="var(--chart-1)" stroke-width="1" stroke-dasharray="2 2" />
+              <line x1="${x1 + cw}" y1="${y1 - 4}" x2="${x1 + cw}" y2="${dimY - 3}" stroke="var(--chart-1)" stroke-width="1" stroke-dasharray="2 2" />
+              <line x1="${x1}" y1="${dimY}" x2="${x1 + cw}" y2="${dimY}" stroke="var(--chart-1)" stroke-width="1.8" />
+              <circle cx="${x1}" cy="${dimY}" r="2.2" fill="var(--chart-1)" />
+              <circle cx="${x1 + cw}" cy="${dimY}" r="2.2" fill="var(--chart-1)" />
+              <text x="${cx}" y="${dimY - 6}" text-anchor="middle" font-family="var(--font-mono)"
+                font-size="11.5" font-weight="700" fill="var(--chart-1)">Ø ${dLabel}</text>
+            </g>
+
+            <g class="dim-group ${focusedDim === 'h' ? 'is-focused' : ''}">
+              <line x1="${x1 - 4}" y1="${y1}" x2="${dimX - 3}" y2="${y1}" stroke="var(--chart-2)" stroke-width="1" stroke-dasharray="2 2" />
+              <line x1="${x1 - 4}" y1="${baseY}" x2="${dimX - 3}" y2="${baseY}" stroke="var(--chart-2)" stroke-width="1" stroke-dasharray="2 2" />
+              <line x1="${dimX}" y1="${y1}" x2="${dimX}" y2="${baseY}" stroke="var(--chart-2)" stroke-width="1.8" />
+              <circle cx="${dimX}" cy="${y1}" r="2.2" fill="var(--chart-2)" />
+              <circle cx="${dimX}" cy="${baseY}" r="2.2" fill="var(--chart-2)" />
+              <text x="${dimX - 8}" y="${y1 + ch / 2 + 4}" text-anchor="end" font-family="var(--font-mono)"
+                font-size="11.5" font-weight="700" fill="var(--chart-2)">${hLabel}</text>
+            </g>
+
+            <g opacity="0.72">
+              <rect x="${refCx - rCapW / 2}" y="${ry1 - rCapH}" width="${rCapW}" height="${rCapH}" rx="1"
+                fill="none" stroke="var(--muted-foreground)" stroke-width="1.2" stroke-dasharray="3 2" />
+              <rect x="${rx1}" y="${ry1}" width="${rw}" height="${rh}" rx="${Math.min(4, rw * 0.14)}"
+                fill="var(--muted-foreground)" fill-opacity="0.08" stroke="var(--muted-foreground)" stroke-width="1.3" stroke-dasharray="4 3" />
+              <text x="${refCx}" y="${baseY + 18}" text-anchor="middle" font-family="var(--font-mono)"
+                font-size="11" font-weight="600" fill="var(--muted-foreground)">${ref.label}</text>
+              <text x="${refCx}" y="${ry1 - 12}" text-anchor="middle" font-family="var(--font-sans)"
+                font-size="10" fill="var(--muted-foreground)">ref</text>
+            </g>
+          </svg>
+        `
+      };
+    }
+
+    if (res.shape === 'coin') {
+      const { d, h } = res.dims;
+      const r = Math.max(24, Math.min(46, d * 2.1));
+      const cx = 92, cy = 108;
+      const sideW = Math.max(48, Math.min(76, r * 1.7));
+      const sideH = Math.max(9, Math.min(34, h * (sideW / d)));
+      const sx = 216 - sideW / 2;
+      const sy = cy - sideH / 2;
+
+      return {
+        ratioText: 'Top + Side Profile',
+        captionLeft: `Top view: Ø ${d.toFixed(1)} mm`,
+        captionRight: `Side profile: ${h.toFixed(1)} mm thick`,
+        svg: `
+          <svg viewBox="0 0 330 212" class="${svgClass}" role="img" aria-label="Top and side diagram of ${res.code} coin cell">
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--chart-1)" fill-opacity="0.14" stroke="var(--foreground)" stroke-width="1.6" />
+            <circle cx="${cx}" cy="${cy}" r="${r - 6}" fill="none" stroke="var(--foreground)" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="3 2" />
+            <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-family="var(--font-mono)" font-size="13" font-weight="700" fill="var(--foreground)">+</text>
+            <text x="${cx}" y="${cy + 11}" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" font-weight="600" fill="var(--muted-foreground)">${res.code}</text>
+
+            <g class="dim-group ${focusedDim === 'd' ? 'is-focused' : ''}">
+              <line x1="${cx - r}" y1="${cy - r - 18}" x2="${cx + r}" y2="${cy - r - 18}" stroke="var(--chart-1)" stroke-width="1.8" />
+              <line x1="${cx - r}" y1="${cy}" x2="${cx - r}" y2="${cy - r - 21}" stroke="var(--chart-1)" stroke-width="1" stroke-dasharray="2 2" />
+              <line x1="${cx + r}" y1="${cy}" x2="${cx + r}" y2="${cy - r - 21}" stroke="var(--chart-1)" stroke-width="1" stroke-dasharray="2 2" />
+              <circle cx="${cx - r}" cy="${cy - r - 18}" r="2.2" fill="var(--chart-1)" />
+              <circle cx="${cx + r}" cy="${cy - r - 18}" r="2.2" fill="var(--chart-1)" />
+              <text x="${cx}" y="${cy - r - 24}" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--chart-1)">Ø ${d.toFixed(1)} mm</text>
+            </g>
+            <text x="${cx}" y="192" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">Top view</text>
+
+            <rect x="${sx}" y="${sy}" width="${sideW}" height="${sideH}" rx="${Math.min(4, sideH * 0.35)}"
+              fill="var(--chart-2)" fill-opacity="0.16" stroke="var(--foreground)" stroke-width="1.6" />
+            <line x1="${sx + 4}" y1="${sy + sideH - 2}" x2="${sx + sideW - 4}" y2="${sy + sideH - 2}" stroke="var(--foreground)" stroke-opacity="0.35" stroke-width="1" />
+
+            <g class="dim-group ${focusedDim === 'h' ? 'is-focused' : ''}">
+              <line x1="${sx + sideW + 4}" y1="${sy}" x2="${sx + sideW + 16}" y2="${sy}" stroke="var(--chart-2)" stroke-width="1" stroke-dasharray="2 2" />
+              <line x1="${sx + sideW + 4}" y1="${sy + sideH}" x2="${sx + sideW + 16}" y2="${sy + sideH}" stroke="var(--chart-2)" stroke-width="1" stroke-dasharray="2 2" />
+              <line x1="${sx + sideW + 12}" y1="${sy}" x2="${sx + sideW + 12}" y2="${sy + sideH}" stroke="var(--chart-2)" stroke-width="1.8" />
+              <circle cx="${sx + sideW + 12}" cy="${sy}" r="2" fill="var(--chart-2)" />
+              <circle cx="${sx + sideW + 12}" cy="${sy + sideH}" r="2" fill="var(--chart-2)" />
+              <text x="${sx + sideW + 19}" y="${cy + 4}" text-anchor="start" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--chart-2)">${h.toFixed(1)} mm</text>
+            </g>
+            <text x="216" y="192" text-anchor="middle" font-size="11" fill="var(--muted-foreground)">Side profile</text>
+          </svg>
+        `
+      };
+    }
+
+    if (res.shape === 'pouch') {
+      const { t, w, l } = res.dims;
+      const pxPerMm = Math.min(120 / l, 90 / w, 2.3);
+      const pw = Math.max(40, w * pxPerMm);
+      const pl = Math.max(52, l * pxPerMm);
+      const pt = Math.max(10, Math.min(32, t * pxPerMm * 1.4));
+      const x1 = 140 - pw / 2;
+      const y1 = 104 - pl / 2;
+      const sx = 262 - pt / 2;
+
+      return {
+        ratioText: 'Front + Edge View',
+        captionLeft: `Body: ${w} × ${l} mm`,
+        captionRight: `Thickness: ${t.toFixed(1)} mm`,
+        svg: `
+          <svg viewBox="0 0 330 212" class="${svgClass}" role="img" aria-label="Diagram of ${res.code} pouch cell">
+            <rect x="${x1 + pw * 0.24}" y="${y1 - 12}" width="7" height="12" fill="var(--muted-foreground)" fill-opacity="0.45" stroke="var(--foreground)" stroke-width="1" />
+            <rect x="${x1 + pw * 0.66}" y="${y1 - 12}" width="7" height="12" fill="var(--muted-foreground)" fill-opacity="0.45" stroke="var(--foreground)" stroke-width="1" />
+            <rect x="${x1}" y="${y1}" width="${pw}" height="${pl}" rx="4" fill="var(--chart-1)" fill-opacity="0.13" stroke="var(--foreground)" stroke-width="1.6" />
+            <rect x="${x1 + 5}" y="${y1 + 5}" width="${pw - 10}" height="${pl - 10}" rx="2" fill="none" stroke="var(--foreground)" stroke-opacity="0.22" stroke-width="1" />
+            <text x="${x1 + pw / 2}" y="${y1 + pl / 2 + 4}" text-anchor="middle" font-family="var(--font-mono)" font-size="11" font-weight="700" fill="var(--foreground)">${res.code}</text>
+
+            <g class="dim-group ${focusedDim === 'w' ? 'is-focused' : ''}">
+              <line x1="${x1}" y1="${y1 + pl + 16}" x2="${x1 + pw}" y2="${y1 + pl + 16}" stroke="var(--chart-1)" stroke-width="1.8" />
+              <circle cx="${x1}" cy="${y1 + pl + 16}" r="2.2" fill="var(--chart-1)" />
+              <circle cx="${x1 + pw}" cy="${y1 + pl + 16}" r="2.2" fill="var(--chart-1)" />
+              <text x="${x1 + pw / 2}" y="${y1 + pl + 31}" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--chart-1)">W ${w} mm</text>
+            </g>
+
+            <g class="dim-group ${focusedDim === 'l' ? 'is-focused' : ''}">
+              <line x1="${x1 - 18}" y1="${y1}" x2="${x1 - 18}" y2="${y1 + pl}" stroke="var(--chart-2)" stroke-width="1.8" />
+              <circle cx="${x1 - 18}" cy="${y1}" r="2.2" fill="var(--chart-2)" />
+              <circle cx="${x1 - 18}" cy="${y1 + pl}" r="2.2" fill="var(--chart-2)" />
+              <text x="${x1 - 24}" y="${y1 + pl / 2 + 4}" text-anchor="end" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--chart-2)">L ${l} mm</text>
+            </g>
+
+            <rect x="${sx}" y="${y1}" width="${pt}" height="${pl}" rx="3" fill="var(--chart-3)" fill-opacity="0.18" stroke="var(--foreground)" stroke-width="1.5" />
+            <g class="dim-group ${focusedDim === 't' ? 'is-focused' : ''}">
+              <line x1="${sx}" y1="${y1 + pl + 16}" x2="${sx + pt}" y2="${y1 + pl + 16}" stroke="var(--chart-3)" stroke-width="1.8" />
+              <circle cx="${sx}" cy="${y1 + pl + 16}" r="2" fill="var(--chart-3)" />
+              <circle cx="${sx + pt}" cy="${y1 + pl + 16}" r="2" fill="var(--chart-3)" />
+              <text x="${sx + pt / 2}" y="${y1 + pl + 31}" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--chart-3)">T ${t.toFixed(1)} mm</text>
+            </g>
+            <text x="${sx + pt / 2}" y="${y1 - 8}" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">Side</text>
+          </svg>
+        `
+      };
+    }
+
+    if (res.shape === 'pack') {
+      const { s, p, vNom, vMax } = res.dims;
+      const showS = Math.min(s, 6);
+      const showP = Math.min(p, 4);
+      const cellW = Math.min(34, Math.floor(210 / showS) - 8);
+      const cellH = Math.min(44, Math.floor(110 / showP) - 8);
+      const gapX = 10, gapY = 8;
+      const gridW = showS * cellW + (showS - 1) * gapX;
+      const gridH = showP * cellH + (showP - 1) * gapY;
+      const startX = (330 - gridW) / 2;
+      const startY = (182 - gridH) / 2 + 12;
+
+      let cellsSvg = '';
+      for (let r = 0; r < showP; r++) {
+        for (let c = 0; c < showS; c++) {
+          const x = startX + c * (cellW + gapX);
+          const y = startY + r * (cellH + gapY);
+          cellsSvg += `<rect x="${x}" y="${y}" width="${cellW}" height="${cellH}" rx="4" fill="var(--chart-1)" fill-opacity="0.16" stroke="var(--foreground)" stroke-width="1.4" />`;
+          cellsSvg += `<text x="${x + cellW / 2}" y="${y + cellH / 2 + 3.5}" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="700" fill="var(--foreground)">+</text>`;
+          if (c < showS - 1) {
+            cellsSvg += `<line x1="${x + cellW}" y1="${y + cellH / 2}" x2="${x + cellW + gapX}" y2="${y + cellH / 2}" stroke="var(--chart-1)" stroke-width="1.6" />`;
+          }
+          if (r < showP - 1) {
+            cellsSvg += `<line x1="${x + cellW / 2}" y1="${y + cellH}" x2="${x + cellW / 2}" y2="${y + cellH + gapY}" stroke="var(--chart-2)" stroke-width="1.4" stroke-dasharray="2 2" />`;
+          }
+        }
+      }
+      return {
+        ratioText: `${s}S${p}P Schematic`,
+        captionLeft: `${s} in series → ${vNom} V nom (${vMax} V max)`,
+        captionRight: `${p} in parallel → ${p}× capacity & current`,
+        svg: `
+          <svg viewBox="0 0 330 212" class="${svgClass}" role="img" aria-label="Pack wiring diagram for ${s}S${p}P">
+            <g class="dim-group ${focusedDim === 's' ? 'is-focused' : ''}">
+              <line x1="${startX}" y1="${startY - 14}" x2="${startX + gridW}" y2="${startY - 14}" stroke="var(--chart-1)" stroke-width="1.8" />
+              <text x="165" y="${startY - 21}" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--chart-1)">${s}S (Series = ${vNom} V)</text>
+            </g>
+            <g class="dim-group ${focusedDim === 'p' ? 'is-focused' : ''}">
+              <line x1="${startX - 14}" y1="${startY}" x2="${startX - 14}" y2="${startY + gridH}" stroke="var(--chart-2)" stroke-width="1.8" />
+              <text x="${startX - 20}" y="${startY + gridH / 2 + 4}" text-anchor="end" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--chart-2)">${p}P</text>
+            </g>
+            ${cellsSvg}
+            ${(s > 6 || p > 4) ? `<text x="165" y="198" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">Showing ${showS}×${showP} subset of ${s}S${p}P (${s * p} cells total)</text>` : ''}
+          </svg>
+        `
+      };
+    }
+
+    if (res.shape === 'chem') {
+      return {
+        ratioText: 'Chemistry Profile',
+        captionLeft: res.dims.code,
+        captionRight: res.dims.v,
+        svg: `
+          <svg viewBox="0 0 330 212" role="img" aria-label="Battery chemistry diagram for ${res.code}">
+            <rect x="70" y="54" width="190" height="104" rx="10" fill="var(--chart-4)" fill-opacity="0.12" stroke="var(--chart-4)" stroke-width="1.6" />
+            <rect x="260" y="88" width="10" height="36" rx="2" fill="var(--chart-4)" fill-opacity="0.4" stroke="var(--chart-4)" stroke-width="1.4" />
+            <text x="165" y="102" text-anchor="middle" font-family="var(--font-mono)" font-size="26" font-weight="800" fill="var(--chart-4)">${res.dims.code}</text>
+            <text x="165" y="128" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" font-weight="600" fill="var(--foreground)">${res.dims.v}</text>
+          </svg>
+        `
+      };
+    }
+
+    // 9V block
+    const { w, t, h } = res.dims;
+    const bw = 64, bh = 118, bx = 116, by = 48;
+    const sw = 42, sx = 236;
+    return {
+      ratioText: 'Front + Side View',
+      captionLeft: `Case: ${w} × ${h} mm`,
+      captionRight: `Depth: ${t} mm (6 cells inside)`,
+      svg: `
+        <svg viewBox="0 0 330 212" class="${svgClass}" role="img" aria-label="Diagram of 9V rectangular battery">
+          <rect x="${bx + 12}" y="${by - 9}" width="12" height="9" rx="2" fill="var(--muted-foreground)" fill-opacity="0.4" stroke="var(--foreground)" stroke-width="1.3" />
+          <polygon points="${bx + 36},${by} ${bx + 38},${by - 9} ${bx + 50},${by - 9} ${bx + 52},${by}" fill="var(--muted-foreground)" fill-opacity="0.25" stroke="var(--foreground)" stroke-width="1.3" />
+          <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="5" fill="var(--chart-1)" fill-opacity="0.12" stroke="var(--foreground)" stroke-width="1.6" />
+          <text x="${bx + 18}" y="${by + 16}" text-anchor="middle" font-family="var(--font-mono)" font-size="10" font-weight="700" fill="var(--foreground)">+</text>
+          <text x="${bx + 44}" y="${by + 16}" text-anchor="middle" font-family="var(--font-mono)" font-size="10" font-weight="700" fill="var(--foreground)">−</text>
+          <text x="${bx + bw / 2}" y="${by + bh / 2 + 5}" text-anchor="middle" font-family="var(--font-mono)" font-size="14" font-weight="800" fill="var(--foreground)">9V</text>
+
+          <g class="dim-group ${focusedDim === 'd' ? 'is-focused' : ''}">
+            <line x1="${bx}" y1="${by + bh + 14}" x2="${bx + bw}" y2="${by + bh + 14}" stroke="var(--chart-1)" stroke-width="1.8" />
+            <text x="${bx + bw / 2}" y="${by + bh + 29}" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--chart-1)">${w} mm</text>
+          </g>
+          <g class="dim-group">
+            <line x1="${bx - 16}" y1="${by}" x2="${bx - 16}" y2="${by + bh}" stroke="var(--chart-2)" stroke-width="1.8" />
+            <text x="${bx - 22}" y="${by + bh / 2 + 4}" text-anchor="end" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--chart-2)">${h} mm</text>
+          </g>
+
+          <rect x="${sx}" y="${by}" width="${sw}" height="${bh}" rx="4" fill="var(--chart-3)" fill-opacity="0.14" stroke="var(--foreground)" stroke-width="1.5" />
+          <line x1="${sx}" y1="${by + bh + 14}" x2="${sx + sw}" y2="${by + bh + 14}" stroke="var(--chart-3)" stroke-width="1.8" />
+          <text x="${sx + sw / 2}" y="${by + bh + 29}" text-anchor="middle" font-family="var(--font-mono)" font-size="11.5" font-weight="700" fill="var(--chart-3)">${t} mm</text>
+          <text x="${sx + sw / 2}" y="${by - 8}" text-anchor="middle" font-size="10.5" fill="var(--muted-foreground)">Side</text>
+        </svg>
+      `
+    };
+  }
+
+  // ============================================================
+  // 7. TRUE-SCALE LINEUP
+  // ============================================================
+  function renderScaleLineup(activeResult) {
+    const track = document.getElementById('scaleTrack');
+    const items = [...LINEUP_BASE];
+
+    if (activeResult && !activeResult.unrecognized && (activeResult.shape === 'cyl' || activeResult.shape === 'coin')) {
+      const { d, h } = activeResult.dims;
+      const already = items.some(it => Math.abs(it.d - d) < 1.2 && Math.abs(it.h - h) < 2.2);
+      if (!already && d <= 60 && h <= 160) {
+        items.push({
+          code: activeResult.code,
+          type: activeResult.shape,
+          d, h,
+          label: `${Number.isInteger(d) ? d : d.toFixed(1)}×${Number.isInteger(h) ? h : h.toFixed(1)}`,
+          custom: true
+        });
+        items.sort((a, b) => (a.type === 'coin' ? -1000 : a.d * a.h) - (b.type === 'coin' ? -1000 : b.d * b.h));
+      }
+    }
+
+    const maxH = Math.max(...items.map(i => i.h), 95);
+    const px = Math.min(0.84, 78 / maxH);
+
+    track.innerHTML = items.map(item => {
+      const selected = activeResult && !activeResult.unrecognized && (
+        activeResult.code === item.code ||
+        (activeResult.shape === item.type && Math.abs(activeResult.dims.d - item.d) < 1.2 && Math.abs(activeResult.dims.h - item.h) < 2.2)
+      );
+      const wPx = Math.max(8, Math.round(item.d * px));
+      const hPx = Math.max(4, Math.round(item.h * px));
+      const capW = Math.max(4, Math.round(wPx * 0.42));
+      const fill = selected ? 'var(--chart-1)' : 'var(--muted-foreground)';
+      const fillOp = selected ? '0.26' : '0.16';
+      const stroke = selected ? 'var(--chart-1)' : 'var(--muted-foreground)';
+      const svgH = hPx + (item.type === 'cyl' ? 5 : 2);
+      const svgW = wPx + 4;
+
+      const shapeSvg = item.type === 'cyl'
+        ? `<svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" aria-hidden="true">
+             <rect x="${(svgW - capW) / 2}" y="0.5" width="${capW}" height="3" rx="1" fill="${fill}" fill-opacity="0.5" stroke="${stroke}" stroke-width="1"/>
+             <rect x="2" y="3.5" width="${wPx}" height="${hPx}" rx="2.5" fill="${fill}" fill-opacity="${fillOp}" stroke="${stroke}" stroke-width="${selected ? 1.8 : 1.3}"/>
+           </svg>`
+        : `<svg width="${svgW}" height="${svgH + 10}" viewBox="0 0 ${svgW} ${svgH + 10}" aria-hidden="true">
+             <rect x="2" y="10" width="${wPx}" height="${Math.max(4, hPx)}" rx="1.5" fill="${fill}" fill-opacity="${fillOp}" stroke="${stroke}" stroke-width="${selected ? 1.8 : 1.3}"/>
+           </svg>`;
+
+      return `
+        <button type="button" class="scale-item ${selected ? 'is-selected' : ''}" data-code="${item.code}" aria-pressed="${selected}">
+          <div class="scale-cell-wrap">${shapeSvg}</div>
+          <span class="scale-name">${item.code}</span>
+          <span class="scale-dims">${item.label}</span>
+        </button>
+      `;
+    }).join('');
+
+    const scroller = track.parentElement;
+    const selEl = track.querySelector('.scale-item.is-selected');
+    if (scroller && selEl && scroller.scrollWidth > scroller.clientWidth) {
+      scroller.scrollLeft = Math.max(0, selEl.offsetLeft - (scroller.clientWidth - selEl.offsetWidth) / 2);
+    }
+  }
+
+  // ============================================================
+  // 8. UI WIRING, THEME TOGGLE & URL SYNC
+  // ============================================================
+  const codeInput = document.getElementById('codeInput');
+  const clearBtn = document.getElementById('clearBtn');
+  const formatPill = document.getElementById('formatPill');
+  const presetsEl = document.getElementById('presets');
+  const tokensStrip = document.getElementById('tokensStrip');
+  const summaryRow = document.getElementById('summaryRow');
+  const summaryText = document.getElementById('summaryText');
+  const tokenDetail = document.getElementById('tokenDetail');
+  const detailGrid = document.getElementById('detailGrid');
+  const blueprintStage = document.getElementById('blueprintStage');
+  const blueprintCaption = document.getElementById('blueprintCaption');
+  const scaleRatioLabel = document.getElementById('scaleRatioLabel');
+  const specList = document.getElementById('specList');
+  const iecFormalBadge = document.getElementById('iecFormalBadge');
+  const noteBox = document.getElementById('noteBox');
+
+  let currentResult = null;
+  let activeTokenIndex = null;
+
+  PRESETS.forEach(code => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'preset-chip';
+    btn.textContent = code;
+    btn.dataset.code = code;
+    btn.addEventListener('click', () => {
+      codeInput.value = code;
+      update(code);
+      syncUrl(code);
+    });
+    presetsEl.appendChild(btn);
+  });
+
+  function setActiveToken(idx) {
+    activeTokenIndex = idx;
+    tokensStrip.querySelectorAll('.token-box').forEach(b => {
+      b.classList.toggle('is-active', Number(b.dataset.idx) === idx);
+    });
+    if (!currentResult || currentResult.unrecognized) return;
+    const tok = idx !== null ? currentResult.tokens[idx] : null;
+    if (tok && !tok.sep) {
+      tokenDetail.innerHTML = `<span class="token-detail-dot" style="background:${tok.color}"></span><span><strong>${tok.chars}</strong> — ${tok.detail}</span>`;
+      blueprintStage.innerHTML = renderBlueprintSVG(currentResult, tok.dimKey || null).svg;
+    } else {
+      const first = currentResult.tokens.find(t => !t.sep);
+      tokenDetail.innerHTML = first
+        ? `<span class="token-detail-dot" style="background:${first.color}"></span><span>Select any segment above to inspect its exact rule.</span>`
+        : '';
+      blueprintStage.innerHTML = renderBlueprintSVG(currentResult, null).svg;
+    }
+  }
+
+  function update(raw) {
+    const cleaned = raw.trim().toUpperCase().replace(/\s+/g, '');
+    presetsEl.querySelectorAll('.preset-chip').forEach(ch => {
+      ch.setAttribute('aria-pressed', String(ch.dataset.code === cleaned));
+    });
+
+    const res = decodeBattery(raw);
+    currentResult = res;
+    activeTokenIndex = null;
+
+    if (!res || res.unrecognized) {
+      formatPill.textContent = res ? 'Unknown Format' : 'Ready';
+      tokensStrip.innerHTML = `
+        <div class="empty-state">
+          <strong>${res ? `Could not recognize "${res.code}"` : 'Enter any battery code or model to decode it'}</strong>
+          <span>Supports enthusiast flashlight cells, OEM wrapper markings, IEC 61960 / 60086, coin, primary, LiPo pouches, chemistries, and S/P packs.</span>
+          <div class="empty-examples">
+            Flashlights: 21700 · INR21700-RH60 · Molicel P50B · EVE 50PL · LGDBHG21865 · H10 · 18350 · 26800 · 46950 · ARB-L21-5000U · ORB-217C50<br/>
+            ESP32 / IoT: 103450 · 102540 · 603450-1200mAh · 1260110 · IFR18650 · LTO18650 · LS14500 · LSH20 · TL-5903 · MS621FE · LIR2032 · LF280K · 3S2P
+          </div>
+        </div>
+      `;
+      summaryRow.style.display = 'none';
+      detailGrid.style.display = 'none';
+      renderScaleLineup(null);
+      return;
+    }
+
+    formatPill.textContent = res.formatBadge;
+    summaryRow.style.display = 'flex';
+    detailGrid.style.display = 'grid';
+
+    tokensStrip.innerHTML = res.tokens.map((tok, idx) => {
+      if (tok.sep) return `<span class="token-sep" aria-hidden="true">${tok.sep}</span>`;
+      const longCls = tok.chars.length >= 5 ? 'is-long' : '';
+      return `
+        <button type="button" class="token-box" data-idx="${idx}" style="--tok-color:${tok.color}">
+          <span class="token-chars ${longCls}">${tok.chars}</span>
+          <span class="token-role">${tok.role}</span>
+          <span class="token-val">${tok.val}</span>
+        </button>
+      `;
+    }).join('');
+
+    tokensStrip.querySelectorAll('.token-box').forEach(btn => {
+      const idx = Number(btn.dataset.idx);
+      btn.addEventListener('mouseenter', () => setActiveToken(idx));
+      btn.addEventListener('focus', () => setActiveToken(idx));
+      btn.addEventListener('click', () => setActiveToken(activeTokenIndex === idx ? null : idx));
+    });
+
+    summaryText.textContent = res.summary;
+
+    const bp = renderBlueprintSVG(res, null);
+    blueprintStage.innerHTML = bp.svg;
+    scaleRatioLabel.textContent = bp.ratioText;
+    blueprintCaption.innerHTML = `<span>${bp.captionLeft}</span><span>${bp.captionRight}</span>`;
+
+    iecFormalBadge.textContent = res.specs.iecFormal ? `IEC: ${res.specs.iecFormal}` : '';
+    const rows = [
+      ['Format', res.specs.standard, false],
+      ['Dimensions', res.specs.dimensions, true],
+      ['Volume', res.specs.volume, false],
+      ['Chemistry', res.specs.chemistry, false],
+      ['Voltage', res.specs.voltage, true],
+      ['Capacity', res.specs.capacity, false]
+    ];
+    if (res.specs.cdr) rows.push(['Discharge (CDR)', res.specs.cdr, true]);
+    rows.push(['Common Uses', res.specs.uses, false]);
+
+    specList.innerHTML = rows.map(([k, v, mono]) =>
+      `<dt>${k}</dt><dd class="${mono ? 'spec-mono' : ''}">${v}</dd>`
+    ).join('');
+
+    if (res.danger) {
+      noteBox.className = 'note-box is-danger';
+      noteBox.innerHTML = res.danger;
+      noteBox.style.display = 'block';
+    } else if (res.warning) {
+      noteBox.className = 'note-box is-warning';
+      noteBox.innerHTML = res.warning;
+      noteBox.style.display = 'block';
+    } else if (res.note) {
+      noteBox.className = 'note-box';
+      noteBox.innerHTML = res.note;
+      noteBox.style.display = 'block';
+    } else {
+      noteBox.style.display = 'none';
+    }
+
+    const first = res.tokens.find(t => !t.sep);
+    tokenDetail.innerHTML = first
+      ? `<span class="token-detail-dot" style="background:${first.color}"></span><span><strong>${first.chars}</strong> — ${first.detail}</span>`
+      : '';
+
+    renderScaleLineup(res);
+  }
+
+  // Theme toggle
+  const themeBtn = document.getElementById('themeBtn');
+  const rootEl = document.documentElement;
+  const darkMql = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function isDarkActive() {
+    const attr = rootEl.getAttribute('data-theme');
+    if (attr === 'dark') return true;
+    if (attr === 'light') return false;
+    return darkMql.matches;
+  }
+
+  function syncThemeButton() {
+    const dark = isDarkActive();
+    themeBtn.textContent = dark ? '☀ Light' : '☾ Dark';
+    themeBtn.setAttribute('aria-pressed', String(dark));
+  }
+
+  try {
+    const savedTheme = localStorage.getItem('battery-decoder-theme');
+    if (savedTheme === 'light' || savedTheme === 'dark') {
+      rootEl.setAttribute('data-theme', savedTheme);
+    }
+  } catch (_) {}
+
+  syncThemeButton();
+  darkMql.addEventListener?.('change', syncThemeButton);
+
+  themeBtn.addEventListener('click', () => {
+    const next = isDarkActive() ? 'light' : 'dark';
+    rootEl.setAttribute('data-theme', next);
+    try { localStorage.setItem('battery-decoder-theme', next); } catch (_) {}
+    syncThemeButton();
+  });
+
+  // Shareable URL sync
+  function getInitialCode() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get('code') || params.get('b');
+      if (q && q.trim()) return q.trim().toUpperCase();
+      const h = window.location.hash.replace(/^#/, '').trim();
+      if (h) return decodeURIComponent(h).toUpperCase();
+    } catch (_) {}
+    return '21700';
+  }
+
+  function syncUrl(raw) {
+    try {
+      const cleaned = raw.trim().toUpperCase().replace(/\s+/g, '');
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        const url = new URL(window.location.href);
+        if (cleaned && cleaned !== '21700') url.searchParams.set('code', cleaned);
+        else url.searchParams.delete('code');
+        url.hash = '';
+        window.history.replaceState(null, '', url.toString());
+      }
+    } catch (_) {}
+  }
+
+  codeInput.addEventListener('input', e => {
+    update(e.target.value);
+    syncUrl(e.target.value);
+  });
+
+  clearBtn.addEventListener('click', () => {
+    codeInput.value = '';
+    codeInput.focus();
+    update('');
+    syncUrl('');
+  });
+
+  document.getElementById('scaleTrack').addEventListener('click', e => {
+    const btn = e.target.closest('.scale-item');
+    if (!btn) return;
+    codeInput.value = btn.dataset.code;
+    update(btn.dataset.code);
+    syncUrl(btn.dataset.code);
+  });
+
+  const initialCode = getInitialCode();
+  codeInput.value = initialCode;
+  update(initialCode);
+})();
+</script>
+</body>
+</html>
