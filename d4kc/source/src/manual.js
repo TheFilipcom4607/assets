@@ -19,7 +19,7 @@ const ENTRIES = {
     ['1H', 'Start at the lowest', 'Keep holding and it climbs. Let go early to stay low.', { to: 'on', ms: 1500, main: 1 }],
     ['2C', 'Straight to bright', 'Your highest normal level, not turbo.', { to: 'on', main: 1 }],
     ['2H', 'Full power while held', 'Turbo for as long as you hold. In Simple mode it’s your highest normal level.', { to: 'off', ms: 1200, main: 1 }],
-    ['3C', 'Battery check', 'Blinks the voltage. In Simple mode it reads once and turns off, in Advanced it repeats.', { to: 'batt', tail: 6500, main: 1, read: 1 }],
+    ['3C', 'Battery check', 'Blinks the voltage. In Simple mode it reads once and turns off, in Advanced it repeats.', { to: 'batt', tail: 6500, main: 1, read: 'batt' }],
     ['4C', 'Lock', 'Blinks once. 3 clicks unlock it.', { to: 'lockout', main: 1 }],
     ['3H', 'Strobes and candle', 'Opens whichever one you used last.', { to: 'strobe', adv: 1, ms: 700, tail: 2500 }],
     ['7C', 'Next glow pattern', 'Off, low, high, three kinds of breathing, three kinds of blinking.', { to: 'off', tail: 3500 }],
@@ -30,7 +30,7 @@ const ENTRIES = {
     ['10C', 'Go to Simple mode', 'Hides the risky and fiddly stuff. Good before lending it to someone.', { to: 'off', adv: 1 }],
     ['10H', 'Go to Advanced', 'From Simple, this opens everything. Already in Advanced, it opens the menu for Simple’s own brightness range.', { to: 'off', ms: 1000, simple: 1 }],
     ['13H', 'Factory reset', 'Keep holding about 4 seconds, until the flicker stops.', { to: 'off', ms: 4600, tail: 2500 }],
-    ['15C', 'Firmware version', 'Blinks the model and date. 15 or more clicks, so no need to count exactly.', { to: 'version', tail: 9000, read: 1 }],
+    ['15C', 'Firmware version', 'Blinks the model and date. 15 or more clicks, so no need to count exactly.', { to: 'version', tail: 9000, read: 'fw' }],
   ],
   on: [
     ['1C', 'Turn off', '', { to: 'off', main: 1 }],

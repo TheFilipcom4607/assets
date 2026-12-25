@@ -173,7 +173,7 @@ main>section{display:grid;gap:26px}
 .tap{display:grid;place-content:center;justify-items:center;gap:3px;min-height:120px;border-radius:16px;background:var(--sunk);border:2px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none}
 .tap b{font-size:24px;font-stretch:112%}.tap span{font-size:14.5px;color:var(--ink2)}.tap.lit{background:var(--key);border-color:var(--key);color:var(--keyink)}.tap.lit span{color:inherit}
 .digits{display:flex;flex-wrap:wrap;gap:10px 16px;margin-bottom:16px}.digits>span{display:flex;gap:4px}
-.dg.ask{border-color:var(--key);box-shadow:0 0 0 2px var(--key)}.askline{font-weight:600}
+.kinds{display:flex;flex-wrap:wrap;gap:8px}.askline{font-weight:600}
 .dg{display:grid;width:36px;text-align:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}.dg output{font-size:21px;font-weight:750;line-height:1.3}.dg button{height:30px;text-align:center;font-weight:600;color:var(--ink2)}.dg button:hover{background:var(--sunk)}
 .res{display:grid;gap:8px;justify-items:start}.res>span>b{font-size:19px}.volt{display:flex;gap:12px;align-items:center}.volt b{font-size:19px}.volt i{width:30px;height:30px;flex:none;border-radius:50%;box-shadow:inset 0 0 0 1px #0003}
 
@@ -191,7 +191,7 @@ dialog form{display:grid;gap:18px}
   .stage{top:0;z-index:15;height:158px;min-height:0;border-radius:0}
   .status{left:14px;top:9px}.status b{font-size:17px}.status span{font-size:13px}
   .riff{bottom:4px;left:auto;right:8px;height:28px;justify-content:flex-end}.riff .g{--dot:8px;padding:6px 10px}.riff .hint{font-size:12.5px;padding:3px 10px}
-  .knobs{display:none}.dg{width:32px}.tap{min-height:100px}
+  .kinds .opt{flex:1;justify-content:center;padding:8px 4px}.knobs{display:none}.dg{width:32px}.tap{min-height:100px}
   .map{aspect-ratio:360/330;margin-bottom:70px}.key{right:auto;left:4px;bottom:-66px;gap:5px}.node{font-size:13.5px;padding:8px 10px}.edge{font-size:12px}
   .entry{grid-template-columns:minmax(0,1fr) 44px;padding:14px}.entry .how{grid-column:1;display:flex;align-items:center;gap:10px}.entry .txt{grid-column:1/-1;grid-row:2}.entry .fw{grid-column:1/-1;grid-row:3}.entry .play{grid-column:2;grid-row:1}
   .set{grid-template-columns:1fr}.card{padding:18px 16px}.two{grid-template-columns:1fr}
