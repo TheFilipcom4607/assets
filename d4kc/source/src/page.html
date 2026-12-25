@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>D4KC button guide</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d3a6b'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%2310244a' stroke='%236f92d6' stroke-width='1.5'/%3E%3Ccircle cx='16' cy='16' r='2.6' fill='%23fff'/%3E%3C/svg%3E">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="mark">D4KC</div>
+  <nav aria-label="Sections">
+    <button data-tab="controls">Controls</button>
+    <button data-tab="setup">Settings maker</button>
+    <button data-tab="learn">How it works</button>
+    <button data-tab="fix">Fix it</button>
+  </nav>
+  <button class="mylight" data-act="mylight"><i></i>My light</button>
+</header>
+
+<div class="wrap">
+  <aside class="stage" aria-label="Virtual D4KC">
+    <svg id="torch" role="img" aria-label="Your D4KC, running the real firmware"></svg>
+    <div class="status"><b id="stName">Off</b><span id="stInfo"></span></div>
+    <button id="press" aria-label="The button. Click or hold."></button>
+    <div class="riff" id="riff" aria-live="off"></div>
+    <div class="knobs">
+      <label>Battery <output id="cvOut">3.95 V</output><input type="range" id="cv" min="290" max="420" value="395"></label>
+      <button data-act="restart">Start over</button>
+    </div>
+  </aside>
+  <main>
+    <section id="controls" hidden></section>
+    <section id="setup" hidden></section>
+    <section id="learn" hidden></section>
+    <section id="fix" hidden></section>
+    <section id="guide" hidden></section>
+  </main>
+</div>
+<footer>
+  <p>The light on this page runs the real <a href="https://github.com/ToyKeeper/anduril">Anduril 2</a> firmware by ToyKeeper (GPLv3), for model 0283, versions 2026-09-12 and 2026-12-11. Only the parts that talk to the chip were replaced. <a href="https://github.com/TheFilipcom4607/assets/tree/main/d4kc/source">Source</a>. Brightness, runtime and standby figures were measured by <a href="https://1lumen.com/review/emisar-d4kc/">1lumen</a> on one NTG35 5000K light, in between is estimated. Charging details are from <a href="https://intl-outdoor.com/product/emisar-d4kc-21700-usb-c-charging-powerbank-led-flashlight/">Hank’s shop page</a>.</p>
+</footer>
+<dialog id="mylightBox"></dialog>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
